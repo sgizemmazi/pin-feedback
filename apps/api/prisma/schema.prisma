@@ -1,0 +1,196 @@
+// Pin Feedback veritabanı şeması
+// Her "model" bir tablodur (bir defter).
+// Her satır bir alandır (sayfadaki bir bilgi).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Bağlantı adresi burada değil: .env dosyasındaki DATABASE_URL (prisma.config.ts okur).
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Seçenek listeleri (enum) ----------
+
+// Kullanıcının rolü
+enum Role {
+  ADMIN     // her şeyi görür
+  DEVELOPER // sadece üye olduğu projeleri görür
+  CLIENT    // sadece kendi sitesine yorum yapar
+}
+
+// Balonun durumu
+enum PinStatus {
+  OPEN           // yeni yorum
+  AI_WORKING     // AI çalışıyor
+  PREVIEW_READY  // AI önizleme hazırladı, müşteri bakacak
+  PR_OPEN        // PR açıldı
+  WAITING_DEPLOY // PR birleşti, yayına alınmayı bekliyor
+  TASK_CREATED   // developer'a iş açıldı
+  RESOLVED       // bitti, balon siteden kalkar
+}
+
+// Mesajı kim yazdı
+enum AuthorType {
+  USER // insan (müşteri veya developer)
+  AI   // Patchwork AI
+}
+
+// Müşterinin öneriye cevabı
+enum ProposalDecision {
+  PENDING  // henüz cevap yok
+  APPROVED // "olmuş"
+  REJECTED // "olmamış"
+}
+
+enum PullRequestStatus {
+  OPEN
+  MERGED
+  DEPLOYED
+  CLOSED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+// ---------- Tablolar ----------
+
+// Firma (ajans)
+model Organization {
+  id        String    @id @default(cuid())
+  name      String
+  createdAt DateTime  @default(now())
+
+  users     User[]    // bir firmanın çok kullanıcısı var
+  projects  Project[] // bir firmanın çok projesi var
+}
+
+// Kullanıcı
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique // aynı e-posta iki kez olamaz
+  passwordHash   String           // şifrenin kendisi değil, şifrelenmiş hali
+  name           String
+  role           Role
+  createdAt      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+
+  memberships    ProjectMember[]
+  pins           Pin[]     // müşterinin açtığı balonlar
+  messages       Message[]
+  assignedTasks  Task[]    // developer'a atanan işler
+}
+
+// Proje (müşterinin sitesi)
+model Project {
+  id             String   @id @default(cuid())
+  name           String
+  siteUrl        String           // yorum yapılabilecek tek site
+  githubRepo     String?          // ? = boş olabilir. örn: "acme/rivermere-site"
+  jiraProjectKey String?          // opsiyonel
+  createdAt      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+
+  members        ProjectMember[]
+  pins           Pin[]
+  tasks          Task[]
+}
+
+// Kim hangi projede? (developer ve müşteri burada projeye bağlanır)
+model ProjectMember {
+  user      User    @relation(fields: [userId], references: [id])
+  userId    String
+  project   Project @relation(fields: [projectId], references: [id])
+  projectId String
+
+  @@id([userId, projectId]) // aynı kişi aynı projeye iki kez eklenemez
+}
+
+// Balon (sitedeki yorum noktası)
+model Pin {
+  id          String    @id @default(cuid())
+  number      Int                // ekranda görünen numara: 1, 2, 3...
+  pageUrl     String             // hangi sayfada
+  selector    String             // hangi element. örn: "section.hero h1"
+  textSnippet String?            // elementin yazısı, yedek çapa
+  positionX   Float              // sayfadaki yeri (yüzde), son yedek
+  positionY   Float
+  status      PinStatus @default(OPEN)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project     Project   @relation(fields: [projectId], references: [id])
+  projectId   String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdById String
+
+  messages     Message[]
+  proposals    Proposal[]
+  pullRequests PullRequest[]
+  tasks        Task[]
+
+  @@unique([projectId, number]) // bir projede iki tane "2 numaralı" balon olamaz
+}
+
+// Balondaki konuşma
+model Message {
+  id         String     @id @default(cuid())
+  body       String
+  authorType AuthorType
+  createdAt  DateTime   @default(now())
+
+  pin        Pin   @relation(fields: [pinId], references: [id])
+  pinId      String
+  author     User? @relation(fields: [authorId], references: [id])
+  authorId   String? // AI yazdıysa boş kalır
+}
+
+// AI'ın "şöyle olsun mu?" önerisi
+model Proposal {
+  id            String           @id @default(cuid())
+  cssChanges    Json             // örn: { "background-color": "#e11d48" }
+  screenshotUrl String?          // önizlemenin ekran görüntüsü
+  decision      ProposalDecision @default(PENDING)
+  createdAt     DateTime         @default(now())
+
+  pin           Pin    @relation(fields: [pinId], references: [id])
+  pinId         String
+}
+
+// GitHub'a açılan değişiklik
+model PullRequest {
+  id        String            @id @default(cuid())
+  number    Int               // GitHub'daki PR numarası
+  url       String
+  status    PullRequestStatus @default(OPEN)
+  createdAt DateTime          @default(now())
+
+  pin       Pin    @relation(fields: [pinId], references: [id])
+  pinId     String
+}
+
+// Developer'a verilen iş
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  jiraKey     String?    // Jira'ya da açıldıysa. örn: "RIV-42"
+  createdAt   DateTime   @default(now())
+
+  project     Project @relation(fields: [projectId], references: [id])
+  projectId   String
+  pin         Pin?    @relation(fields: [pinId], references: [id])
+  pinId       String? // balondan gelmediyse boş kalır
+  assignee    User?   @relation(fields: [assigneeId], references: [id])
+  assigneeId  String?
+}
