@@ -1,0 +1,19 @@
+:root { --brand: #1d4ed8; }
+body { margin: 0; font-family: Georgia, serif; color: #1f2933; background: #faf7f2; }
+.site-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 48px; border-bottom: 1px solid #e5ded3; }
+.logo { font-weight: 700; font-size: 20px; }
+.nav a { margin-left: 24px; color: inherit; text-decoration: none; }
+.hero { padding: 96px 48px; max-width: 760px; }
+.hero h1 { font-size: 48px; line-height: 1.1; margin: 0 0 16px; }
+.hero p { font-size: 18px; color: #52606d; }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 6px; font: 600 15px system-ui, sans-serif; cursor: pointer; border: 0; }
+.btn-primary { background: var(--brand); color: #fff; }
+.btn-ghost { background: transparent; color: var(--brand); border: 1px solid currentColor; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 0 48px 96px; }
+.card { padding: 24px; background: #fff; border-radius: 10px; border: 1px solid #e5ded3; }
+.card .btn-primary { margin-top: 12px; }
+
+@media (max-width: 800px) {
+  .cards { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 34px; }
+}

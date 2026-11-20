@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Pin Feedback",
+  "version": "0.0.1",
+  "description": "Sitedeki elementlere yorum bırak.",
+  "action": { "default_popup": "popup.html" },
+  "permissions": ["activeTab", "scripting"]
+}

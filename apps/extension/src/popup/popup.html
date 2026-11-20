@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --accent: #ff5a36;
+        color-scheme: dark;
+      }
+      body {
+        width: 280px;
+        margin: 0;
+        padding: 16px;
+        font: 13px/1.45 system-ui, -apple-system, sans-serif;
+        color: #ececee;
+        background: #16171a;
+      }
+      h1 { margin: 0 0 4px; font-size: 14px; }
+      p { margin: 0 0 14px; color: #8d8e96; }
+      button {
+        width: 100%;
+        padding: 8px 12px;
+        font: inherit;
+        font-weight: 600;
+        color: #fff;
+        background: var(--accent);
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button[data-active='true'] { color: #ececee; background: #2c2d33; }
+      .error { margin-top: 10px; color: #f5b84a; }
+    </style>
+  </head>
+  <body>
+    <h1>Pin Feedback</h1>
+    <p id="status">Yorum modu kapalı.</p>
+    <button id="toggle" type="button">Yorum modunu aç</button>
+    <div id="error" class="error"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
