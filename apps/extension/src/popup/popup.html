@@ -4,39 +4,86 @@
     <meta charset="utf-8" />
     <style>
       :root {
-        --accent: #ff5a36;
-        color-scheme: dark;
+        --navy: #23415e;
+        --line: #dde1e4;
+        --text: #1c2228;
+        --muted: #5b636b;
+        --terra: #96462c;
+        --green: #3f5e4b;
       }
+      * { box-sizing: border-box; }
       body {
-        width: 280px;
+        width: 320px;
         margin: 0;
-        padding: 16px;
         font: 13px/1.45 system-ui, -apple-system, sans-serif;
-        color: #ececee;
-        background: #16171a;
+        color: var(--text);
+        background: #fff;
       }
-      h1 { margin: 0 0 4px; font-size: 14px; }
-      p { margin: 0 0 14px; color: #8d8e96; }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 16px;
+        background: #262b30;
+        color: #fff;
+        font-weight: 700;
+      }
+      main { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+      [hidden] { display: none !important; }
+      label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px; }
+      input {
+        height: 36px;
+        padding: 0 10px;
+        font: inherit;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      input:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
       button {
-        width: 100%;
-        padding: 8px 12px;
+        height: 40px;
         font: inherit;
         font-weight: 600;
-        color: #fff;
-        background: var(--accent);
-        border: 0;
         border-radius: 8px;
         cursor: pointer;
       }
-      button[data-active='true'] { color: #ececee; background: #2c2d33; }
-      .error { margin-top: 10px; color: #f5b84a; }
+      .primary { color: #fff; background: var(--navy); border: 0; }
+      .primary:disabled { opacity: 0.5; cursor: default; }
+      .secondary { color: var(--text); background: #fff; border: 1px solid var(--line); }
+      .card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+      .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .muted { color: var(--muted); }
+      .error { color: var(--terra); }
+      .footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+      .link { height: auto; padding: 0; font-weight: 500; color: var(--navy); background: none; border: 0; }
     </style>
   </head>
   <body>
-    <h1>Pin Feedback</h1>
-    <p id="status">Yorum modu kapalı.</p>
-    <button id="toggle" type="button">Yorum modunu aç</button>
-    <div id="error" class="error"></div>
+    <header>Pin Feedback</header>
+
+    <main id="login-view" hidden>
+      <form id="login-form" style="display: flex; flex-direction: column; gap: 12px">
+        <label>E-posta <input id="email" type="email" autocomplete="username" required /></label>
+        <label>Şifre <input id="password" type="password" autocomplete="current-password" required minlength="8" /></label>
+        <button class="primary" type="submit">Giriş yap</button>
+        <div id="login-error" class="error"></div>
+      </form>
+    </main>
+
+    <main id="main-view" hidden>
+      <div class="card">
+        <div class="label">Bu sayfa</div>
+        <div id="project-name" style="margin-top: 4px; font-weight: 600"></div>
+        <div id="project-hint" class="muted"></div>
+      </div>
+      <button id="toggle" class="primary" type="button">Yorum modunu aç</button>
+      <div id="toggle-error" class="error"></div>
+      <div class="footer">
+        <span id="user-name"></span>
+        <button id="logout" class="link" type="button">Çıkış yap</button>
+      </div>
+    </main>
+
     <script src="popup.js"></script>
   </body>
 </html>

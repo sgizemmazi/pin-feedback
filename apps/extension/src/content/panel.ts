@@ -1,4 +1,5 @@
-import type { ElementInspection, MatchedCssRule } from '@pin/shared';
+import type { ApiMessage, ApiPin, ElementInspection, MatchedCssRule } from '@pin/shared';
+import { STATUS_LABELS } from './pins';
 import { h } from './dom';
 
 const COLOR_PROPERTIES = new Set(['color', 'background-color']);
@@ -119,3 +120,60 @@ export const renderInspection = (inspection: ElementInspection, handlers: Previe
     renderInline(inspection.inlineStyle),
     renderComputed(inspection.computed),
   ].filter((node): node is HTMLElement => node !== null);
+
+// ---------- Yorum yazma ve konuşma ----------
+
+/** Gönder butonu; işlem sürerken kilitlenir, hata olursa mesajı gösterir. */
+const renderSendForm = (placeholder: string, submitLabel: string, onSubmit: (text: string) => Promise<string | null>) => {
+  const input = h('textarea', { placeholder, 'aria-label': placeholder });
+  const button = h('button', { class: 'primary', type: 'submit' }, submitLabel);
+  const error = h('div', { class: 'error' });
+  const form = h('form', { class: 'send-form' }, input, h('div', { class: 'actions' }, button), error);
+
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) form.requestSubmit();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    button.disabled = true;
+    error.textContent = (await onSubmit(text)) ?? '';
+    button.disabled = false;
+    if (!error.textContent) input.value = '';
+  });
+  queueMicrotask(() => input.focus());
+  return form;
+};
+
+export const renderComposer = (onSubmit: (text: string) => Promise<string | null>): HTMLElement =>
+  h(
+    'section',
+    {},
+    h('h3', {}, 'Yorumun'),
+    renderSendForm('Örn: Bu butonun rengi kırmızı olsun.', 'Gönder', onSubmit),
+  );
+
+const formatTime = (iso: string): string =>
+  new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+const renderMessage = (message: ApiMessage): HTMLElement => {
+  const author = message.authorType === 'AI' ? 'Patchwork AI' : (message.author?.name ?? 'Bilinmeyen');
+  return h(
+    'div',
+    { class: message.authorType === 'AI' ? 'message is-ai' : 'message' },
+    h('div', { class: 'message-head' }, h('strong', {}, author), h('span', { class: 'muted' }, formatTime(message.createdAt))),
+    h('p', {}, message.body),
+  );
+};
+
+export const renderThread = (pin: ApiPin, onReply: (text: string) => Promise<string | null>): HTMLElement[] => [
+  h(
+    'section',
+    {},
+    h('div', { class: 'status-row' }, h('span', { class: 'status', 'data-status': pin.status }, STATUS_LABELS[pin.status])),
+    h('div', { class: 'messages' }, ...pin.messages.map(renderMessage)),
+  ),
+  h('section', {}, renderSendForm('Cevap yaz…', 'Gönder', onReply)),
+];

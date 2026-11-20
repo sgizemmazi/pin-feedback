@@ -11,7 +11,11 @@ const copyStatic = () => {
 };
 
 const options = {
-  entryPoints: { content: 'src/content/index.ts', popup: 'src/popup/popup.ts' },
+  entryPoints: {
+    background: 'src/background/index.ts',
+    content: 'src/content/index.ts',
+    popup: 'src/popup/popup.ts',
+  },
   outdir,
   bundle: true,
   format: 'iife',

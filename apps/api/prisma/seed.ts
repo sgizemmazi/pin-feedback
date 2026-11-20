@@ -52,6 +52,15 @@ const main = async () => {
   await prisma.project.create({
     data: { name: 'Northfield Design', siteUrl: 'https://northfield.design', organizationId: org.id },
   });
+  // Eklentiyi kendi bilgisayarında denemek için: npm run demo -w apps/extension
+  await prisma.project.create({
+    data: {
+      name: 'Demo site (local)',
+      siteUrl: 'http://localhost:5555',
+      organizationId: org.id,
+      members: { create: [{ userId: developer.id }, { userId: client.id }] },
+    },
+  });
 
   await prisma.pin.create({
     data: {

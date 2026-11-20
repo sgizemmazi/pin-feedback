@@ -165,4 +165,46 @@ textarea:focus { outline: none; border-color: var(--pf-accent); }
 .actions { display: flex; gap: 8px; margin-top: 8px; }
 .error { margin-top: 6px; color: var(--pf-warn); font-size: 12px; }
 .muted { color: var(--pf-muted); }
+.pin-layer { position: fixed; inset: 0; pointer-events: none; }
+.pin {
+  position: fixed;
+  width: 26px; height: 26px;
+  padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 3px;
+  transform: rotate(-45deg);
+  background: #b65a3c;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.28);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pin span { transform: rotate(45deg); color: #fff; font: 700 11px system-ui, sans-serif; }
+.pin:hover { border-color: #fff; filter: brightness(1.08); }
+.pin.is-active { box-shadow: 0 2px 8px rgb(0 0 0 / 0.3), 0 0 0 5px rgb(182 90 60 / 0.25); }
+.pin[data-status='AI_WORKING'], .pin[data-status='PREVIEW_READY'] { background: #4f725d; }
+.pin[data-status='PR_OPEN'], .pin[data-status='WAITING_DEPLOY'] { background: #58728a; }
+.pin[data-status='TASK_CREATED'] { background: #687078; }
+
+.send-form { display: flex; flex-direction: column; }
+.send-form button:disabled { opacity: 0.6; cursor: default; }
+.messages { display: flex; flex-direction: column; gap: 10px; }
+.message { padding: 10px; background: var(--pf-surface); border: 1px solid var(--pf-line); border-radius: 8px; }
+.message.is-ai { border-color: #3d5a49; }
+.message-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+.message p { margin: 0; white-space: pre-wrap; }
+.status-row { margin-bottom: 10px; }
+.status {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: 11px; font-weight: 600;
+  border-radius: 999px;
+  color: #fff;
+  background: #b65a3c;
+}
+.status[data-status='AI_WORKING'], .status[data-status='PREVIEW_READY'] { background: #4f725d; }
+.status[data-status='PR_OPEN'], .status[data-status='WAITING_DEPLOY'] { background: #58728a; }
+.status[data-status='TASK_CREATED'] { background: #687078; }
+.tech-details { margin-top: 18px; border-top: 1px solid var(--pf-line); }
+.tech-details summary { padding-top: 12px; cursor: pointer; color: var(--pf-muted); font-size: 12px; }
 `;

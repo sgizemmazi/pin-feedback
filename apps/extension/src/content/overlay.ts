@@ -1,6 +1,10 @@
+import type { ApiMessage, ApiPin, ApiProject } from '@pin/shared';
+import { api } from '../lib/api';
+import { buildAnchor } from './anchor';
 import { h } from './dom';
 import { inspectElement } from './inspector';
-import { renderInspection } from './panel';
+import { renderComposer, renderInspection, renderThread } from './panel';
+import { createPinLayer } from './pins';
 import { createPreview, parseDeclarations } from './preview';
 import { OVERLAY_CSS } from './styles';
 
@@ -52,31 +56,112 @@ export const createOverlay = () => {
     panelBody,
   );
 
+  const toolbarStatus = h('span', { class: 'toolbar-hint' }, 'Bir elemente tıkla');
   const exitButton = h('button', { type: 'button' }, 'Çık');
   const toolbar = h(
     'div',
     { class: 'toolbar' },
     h('span', { class: 'toolbar-dot' }),
     h('span', {}, 'Yorum modu'),
-    h('span', { class: 'toolbar-hint' }, 'Bir elemente tıkla · ', h('kbd', {}, 'Esc'), ' çıkış'),
+    toolbarStatus,
+    h('span', { class: 'toolbar-hint' }, h('kbd', {}, 'Esc'), ' çıkış'),
     exitButton,
   );
 
-  shadow.append(h('style', {}, OVERLAY_CSS), hover.box, selection.box, panel, toolbar);
-
   let active = false;
+  let project: ApiProject | null = null;
+  let pins: ApiPin[] = [];
+  let openPinId: string | null = null;
   let hovered: Element | null = null;
   let selected: HTMLElement | null = null;
   let frame = 0;
 
+  const pinLayer = createPinLayer((pin) => openThread(pin.id));
+
+  shadow.append(h('style', {}, OVERLAY_CSS), hover.box, selection.box, pinLayer.layer, panel, toolbar);
+
   const isOwnEvent = (event: Event): boolean => event.target === host;
 
-  const refreshHighlights = (): void => {
+  const refresh = (): void => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       hover.show(hovered !== selected ? hovered : null);
       selection.show(selected);
+      pinLayer.reposition();
     });
+  };
+
+  const renderPins = (): void => {
+    pinLayer.render(pins, openPinId);
+    toolbarStatus.textContent = pins.length ? `${pins.length} açık yorum · bir elemente tıkla` : 'Bir elemente tıkla';
+  };
+
+  const loadPins = async (): Promise<void> => {
+    if (!project) return;
+    const query = new URLSearchParams({ pageUrl: location.href });
+    const result = await api<ApiPin[]>(`/projects/${project.id}/pins?${query}`);
+    if (!result.ok) {
+      toolbarStatus.textContent = result.message;
+      return;
+    }
+    pins = result.data;
+    renderPins();
+  };
+
+  const showPanel = (title: (Node | string)[], content: Node[]): void => {
+    panelTitle.replaceChildren(...title);
+    panelBody.replaceChildren(...content);
+    panelBody.scrollTop = 0;
+    panel.hidden = false;
+  };
+
+  const closePanel = (): void => {
+    preview.revert();
+    selected = null;
+    openPinId = null;
+    panel.hidden = true;
+    renderPins();
+    refresh();
+  };
+
+  // ---------- Var olan bir balonun konuşması ----------
+
+  const replyTo = async (pinId: string, text: string): Promise<string | null> => {
+    const result = await api<ApiMessage>(`/pins/${pinId}/messages`, 'POST', { body: text });
+    if (!result.ok) return result.message;
+    pins = pins.map((pin) => (pin.id === pinId ? { ...pin, messages: [...pin.messages, result.data] } : pin));
+    openThread(pinId);
+    return null;
+  };
+
+  function openThread(pinId: string): void {
+    const pin = pins.find((candidate) => candidate.id === pinId);
+    if (!pin) return;
+    preview.revert();
+    selected = null;
+    openPinId = pin.id;
+    showPanel([h('code', {}, `#${pin.number}`), ' Yorum'], renderThread(pin, (text) => replyTo(pin.id, text)));
+    renderPins();
+    refresh();
+  }
+
+  // ---------- Yeni balon ----------
+
+  const createPin = async (element: HTMLElement, text: string): Promise<string | null> => {
+    if (!project) return 'Proje bulunamadı.';
+    const anchor = buildAnchor(element);
+    const result = await api<ApiPin>(`/projects/${project.id}/pins`, 'POST', {
+      pageUrl: location.href,
+      selector: anchor.selector,
+      textSnippet: anchor.textSnippet ?? undefined,
+      positionX: Math.min(1, Math.max(0, anchor.relativePosition.x)),
+      positionY: Math.min(1, Math.max(0, anchor.relativePosition.y)),
+      body: text,
+    });
+    if (!result.ok) return result.message;
+    pins = [...pins, result.data];
+    openThread(result.data.id);
+    return null;
   };
 
   const handlePreview = (input: string): string | null => {
@@ -84,36 +169,35 @@ export const createOverlay = () => {
     const { valid, invalid } = parseDeclarations(input);
     if (!Object.keys(valid).length) return 'Geçerli bir CSS bildirimi bulunamadı. Örnek: color: red';
     preview.apply(selected, valid);
-    refreshHighlights();
+    refresh();
     return invalid.length ? `Uygulanmayanlar: ${invalid.join(', ')}` : null;
   };
 
   const handleRevert = (): void => {
     preview.revert();
-    refreshHighlights();
+    refresh();
   };
 
-  const openPanel = (element: HTMLElement): void => {
+  const openComposer = (element: HTMLElement): void => {
     const inspection = inspectElement(element);
-    panelTitle.replaceChildren('Seçilen: ', h('code', {}, `<${inspection.anchor.tagName}>`));
-    panelBody.replaceChildren(
+    const details = h(
+      'details',
+      { class: 'tech-details' },
+      h('summary', {}, 'Teknik detay'),
       ...renderInspection(inspection, { onPreview: handlePreview, onRevert: handleRevert }),
     );
-    panelBody.scrollTop = 0;
-    panel.hidden = false;
+    showPanel(
+      ['Yeni yorum: ', h('code', {}, `<${inspection.anchor.tagName}>`)],
+      [renderComposer((text) => createPin(element, text)), details],
+    );
   };
 
-  const clearSelection = (): void => {
-    preview.revert();
-    selected = null;
-    panel.hidden = true;
-    refreshHighlights();
-  };
+  // ---------- Sayfa olayları ----------
 
   const onMouseMove = (event: MouseEvent): void => {
     if (isOwnEvent(event)) return;
     hovered = event.target instanceof Element ? event.target : null;
-    refreshHighlights();
+    refresh();
   };
 
   const onClick = (event: MouseEvent): void => {
@@ -123,8 +207,10 @@ export const createOverlay = () => {
     if (!(event.target instanceof HTMLElement)) return;
     if (selected !== event.target) preview.revert();
     selected = event.target;
-    openPanel(selected);
-    refreshHighlights();
+    openPinId = null;
+    renderPins();
+    openComposer(selected);
+    refresh();
   };
 
   /** Sitenin kendi tıklama davranışları (link, form) yorum modunda tetiklenmesin. */
@@ -136,7 +222,7 @@ export const createOverlay = () => {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    if (selected) clearSelection();
+    if (!panel.hidden) closePanel();
     else deactivate();
   };
 
@@ -147,32 +233,36 @@ export const createOverlay = () => {
     ['mouseup', swallow],
     ['submit', swallow],
     ['keydown', onKeyDown as EventListener],
-    ['scroll', refreshHighlights],
+    ['scroll', refresh],
   ];
 
-  const activate = (): void => {
+  const activate = (nextProject: ApiProject): void => {
     if (active) return;
     active = true;
+    project = nextProject;
     document.documentElement.append(host);
     for (const [type, listener] of listeners) document.addEventListener(type, listener, true);
-    window.addEventListener('resize', refreshHighlights);
+    window.addEventListener('resize', refresh);
+    void loadPins();
   };
 
+  /** Madde 8: eklenti kapanınca balonlar da sayfadan kalkar. */
   function deactivate(): void {
     if (!active) return;
     active = false;
-    clearSelection();
+    closePanel();
     hovered = null;
+    pins = [];
     for (const [type, listener] of listeners) document.removeEventListener(type, listener, true);
-    window.removeEventListener('resize', refreshHighlights);
+    window.removeEventListener('resize', refresh);
     host.remove();
   }
 
-  closePanelButton.addEventListener('click', clearSelection);
+  closePanelButton.addEventListener('click', closePanel);
   exitButton.addEventListener('click', deactivate);
 
   return {
-    toggle: (): void => (active ? deactivate() : activate()),
+    toggle: (nextProject: ApiProject): void => (active ? deactivate() : activate(nextProject)),
     isActive: (): boolean => active,
   };
 };
