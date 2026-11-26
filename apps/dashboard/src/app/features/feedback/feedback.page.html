@@ -1,0 +1,222 @@
+<section class="queue" aria-label="Yorum kuyruğu">
+  <header class="queue-header">
+    <h1>{{ project()?.name ?? 'Proje' }}</h1>
+    @if (project(); as current) {
+      <a class="site" [href]="current.siteUrl" target="_blank" rel="noopener">
+        <code>{{ current.siteUrl.replace('https://', '').replace('http://', '') }}</code>
+      </a>
+    }
+
+    <div class="filters" role="tablist" aria-label="Filtre">
+      @for (option of filters; track option.value) {
+        <button
+          type="button"
+          role="tab"
+          class="filter"
+          [class.is-active]="filter() === option.value"
+          [attr.aria-selected]="filter() === option.value"
+          (click)="filter.set(option.value)"
+        >
+          {{ option.label }} <span class="count">{{ counts()[option.value] }}</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="queue-list">
+    @if (pins.isLoading() && !pins.hasValue()) {
+      <p class="note">Yükleniyor…</p>
+    } @else if (pins.error()) {
+      <p class="note error-text">Yorumlar yüklenemedi.</p>
+    } @else {
+      @for (item of visiblePins(); track item.id) {
+        <button
+          type="button"
+          class="item"
+          [class.is-selected]="selected()?.id === item.id"
+          (click)="select(item)"
+        >
+          <span class="number" [attr.data-tone]="status[item.status].tone">{{ item.number }}</span>
+          <span class="item-text">
+            <span class="item-title">{{ titleOf(item) }}</span>
+            <span class="item-meta">{{ item.createdBy.name }} · {{ timeAgo(item.updatedAt) }} · {{ item.messages.length }} mesaj</span>
+          </span>
+          <span class="pill" [attr.data-tone]="status[item.status].tone">{{ status[item.status].label }}</span>
+        </button>
+      } @empty {
+        <p class="note">
+          @switch (filter()) {
+            @case ('active') { Açık yorum yok. Müşteri eklentiden yorum bırakınca burada görünür. }
+            @case ('resolved') { Henüz çözülen yorum yok. }
+            @default { Bu projede henüz yorum yok. }
+          }
+        </p>
+      }
+    }
+  </div>
+</section>
+
+<section class="detail" aria-label="Yorum detayı">
+  @if (selected(); as current) {
+    <header class="detail-header">
+      <div class="detail-title">
+        <span class="number" [attr.data-tone]="status[current.status].tone">{{ current.number }}</span>
+        <h2>{{ titleOf(current) }}</h2>
+      </div>
+      <span class="pill" [attr.data-tone]="status[current.status].tone">{{ status[current.status].label }}</span>
+    </header>
+
+    <div class="actions">
+      <button class="btn" type="button" [disabled]="isSaving()" (click)="isTaskFormOpen.set(!isTaskFormOpen())">
+        Task oluştur
+      </button>
+      @if (current.status === 'RESOLVED') {
+        <button class="btn" type="button" [disabled]="isSaving()" (click)="changeStatus(current, 'OPEN')">
+          Yeniden aç
+        </button>
+      } @else {
+        <button class="btn" type="button" [disabled]="isSaving()" (click)="changeStatus(current, 'RESOLVED')">
+          Çözüldü olarak işaretle
+        </button>
+      }
+    </div>
+
+    @if (actionError(); as message) {
+      <p class="error-text" role="alert">{{ message }}</p>
+    }
+
+    @if (isTaskFormOpen()) {
+      <form class="task-form" (ngSubmit)="createTask(current)">
+        <label>
+          <span class="label">Başlık</span>
+          <input class="field" name="taskTitle" required maxlength="200" [(ngModel)]="taskTitle" />
+        </label>
+        <label>
+          <span class="label">Açıklama (isteğe bağlı)</span>
+          <textarea class="field" name="taskDescription" rows="3" [(ngModel)]="taskDescription"></textarea>
+        </label>
+        <label>
+          <span class="label">Kime atansın?</span>
+          <select class="field" name="taskAssignee" [(ngModel)]="taskAssigneeId">
+            <option value="">Atanmadı</option>
+            @if (assignees.hasValue()) {
+              @for (person of assignees.value(); track person.id) {
+                <option [value]="person.id">{{ person.name }}</option>
+              }
+            }
+          </select>
+        </label>
+        <div class="task-form-actions">
+          <button class="btn" type="button" (click)="isTaskFormOpen.set(false)">Vazgeç</button>
+          <button class="btn btn-primary" type="submit" [disabled]="isSaving() || !taskTitle().trim()">
+            {{ isSaving() ? 'Oluşturuluyor…' : 'Task oluştur' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (current.proposals.length) {
+      <section class="proposals" aria-label="AI önerileri">
+        <span class="label">AI önerileri</span>
+        @for (proposal of current.proposals; track proposal.id; let index = $index) {
+          <div class="proposal" [attr.data-decision]="proposal.decision">
+            <div class="proposal-head">
+              <span>Öneri {{ index + 1 }} · <code>{{ proposal.targetSelector }}</code></span>
+              <span class="decision">{{ decisionLabels[proposal.decision] }}</span>
+            </div>
+            <pre><code>@for (change of changesOf(proposal.cssChanges); track change.property) {{{ change.property }}: {{ change.value }};
+}</code></pre>
+          </div>
+        }
+      </section>
+    }
+
+    @if (current.pullRequests.length) {
+      <section class="tasks" aria-label="Pull request'ler">
+        <span class="label">Pull request</span>
+        @for (pr of current.pullRequests; track pr.id) {
+          <a class="task pr" [href]="pr.url" target="_blank" rel="noopener">
+            <span class="task-title">#{{ pr.number }} GitHub'da aç</span>
+            <span class="task-meta">{{ prLabels[pr.status] }}</span>
+          </a>
+        }
+      </section>
+    }
+
+    @if (current.tasks.length) {
+      <section class="tasks" aria-label="Bu yorumdan açılan tasklar">
+        <span class="label">Tasklar</span>
+        @for (task of current.tasks; track task.id) {
+          <div class="task">
+            <span class="task-title">{{ task.title }}</span>
+            <span class="task-meta">{{ task.assignee?.name ?? 'Atanmadı' }} · {{ taskStatus[task.status] }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    <dl class="context">
+      <div>
+        <dt class="label">Sayfa</dt>
+        <dd><a [href]="current.pageUrl" target="_blank" rel="noopener"><code>{{ pathOf(current.pageUrl) }}</code></a></dd>
+      </div>
+      <div>
+        <dt class="label">Element</dt>
+        <dd><code class="chip">{{ current.selector }}</code></dd>
+      </div>
+      @if (current.textSnippet) {
+        <div>
+          <dt class="label">Elementin yazısı</dt>
+          <dd>“{{ current.textSnippet }}”</dd>
+        </div>
+      }
+    </dl>
+
+    <ol class="messages">
+      @for (message of current.messages; track message.id) {
+        <li
+          class="message"
+          [class.is-ai]="message.authorType === 'AI'"
+          [class.is-team]="message.author && message.author.role !== 'CLIENT'"
+        >
+          <span class="avatar" aria-hidden="true">{{ message.authorType === 'AI' ? 'AI' : (message.author?.name ?? '?')[0] }}</span>
+          <div class="message-body">
+            <div class="message-head">
+              <strong>{{ message.authorType === 'AI' ? 'Patchwork AI' : message.author?.name }}</strong>
+              <span class="muted">{{ timeAgo(message.createdAt) }}</span>
+            </div>
+            <p>{{ message.body }}</p>
+          </div>
+        </li>
+      }
+    </ol>
+
+    <form class="reply" (ngSubmit)="sendReply(current)">
+      <label class="visually-hidden" for="reply">Cevap</label>
+      <textarea
+        id="reply"
+        class="field"
+        name="reply"
+        rows="3"
+        placeholder="Müşteriye cevap yaz…"
+        [(ngModel)]="replyText"
+        (keydown.meta.enter)="sendReply(current)"
+        (keydown.control.enter)="sendReply(current)"
+      ></textarea>
+      @if (replyError(); as message) {
+        <p class="error-text" role="alert">{{ message }}</p>
+      }
+      <div class="reply-actions">
+        <span class="muted hint">⌘ + Enter ile gönder</span>
+        <button class="btn btn-primary" type="submit" [disabled]="isSending() || !replyText().trim()">
+          {{ isSending() ? 'Gönderiliyor…' : 'Gönder' }}
+        </button>
+      </div>
+    </form>
+  } @else if (!pins.isLoading()) {
+    <div class="empty">
+      <h2>Yorum seçilmedi</h2>
+      <p>Soldaki listeden bir yorum seç.</p>
+    </div>
+  }
+</section>

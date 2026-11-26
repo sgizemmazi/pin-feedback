@@ -5,6 +5,7 @@ export type PinStatus =
   | 'OPEN'
   | 'AI_WORKING'
   | 'PREVIEW_READY'
+  | 'APPROVED'
   | 'PR_OPEN'
   | 'WAITING_DEPLOY'
   | 'TASK_CREATED'
@@ -62,7 +63,7 @@ export interface ApiMessage {
   body: string;
   authorType: 'USER' | 'AI';
   createdAt: string;
-  author: { name: string } | null;
+  author: { name: string; role: Role } | null;
 }
 
 export interface ApiPin {
@@ -75,8 +76,46 @@ export interface ApiPin {
   positionY: number;
   status: PinStatus;
   createdAt: string;
+  updatedAt: string;
   createdBy: { name: string };
   messages: ApiMessage[];
+  proposals: ApiProposal[];
+  pullRequests: ApiPullRequest[];
+  tasks: ApiTask[];
+}
+
+export interface ApiPullRequest {
+  id: string;
+  number: number;
+  url: string;
+  status: 'OPEN' | 'MERGED' | 'DEPLOYED' | 'CLOSED';
+}
+
+export type ProposalDecision = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** AI'ın "şöyle olsun mu?" önerisi. */
+export interface ApiProposal {
+  id: string;
+  cssChanges: Record<string, string>;
+  targetSelector: string;
+  decision: ProposalDecision;
+  createdAt: string;
+}
+
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+
+export interface ApiTask {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: string;
+  assignee: { name: string } | null;
+}
+
+export interface ApiAssignee {
+  id: string;
+  name: string;
+  role: Role;
 }
 
 export type ApiResult<T> =

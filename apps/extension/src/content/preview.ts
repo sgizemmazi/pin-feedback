@@ -23,35 +23,37 @@ export const parseDeclarations = (input: string): ParsedDeclarations => {
   return { valid, invalid };
 };
 
+type ElementState = { hadStyleAttribute: boolean; saved: Map<string, SavedValue> };
+
 /**
  * Değişikliği sadece müşterinin tarayıcısında, inline style olarak uygular.
+ * Birden fazla elemente (örn. bütün .btn-primary butonları) uygulanabilir.
  * Orijinal değerleri saklar; revert ile sayfa eski haline döner.
  */
 export const createPreview = () => {
-  let target: HTMLElement | null = null;
-  let hadStyleAttribute = false;
-  const saved = new Map<string, SavedValue>();
+  const states = new Map<HTMLElement, ElementState>();
 
   const revert = (): void => {
-    if (!target) return;
-    for (const [property, original] of saved) {
-      if (original.value) target.style.setProperty(property, original.value, original.priority);
-      else target.style.removeProperty(property);
+    for (const [element, { hadStyleAttribute, saved }] of states) {
+      for (const [property, original] of saved) {
+        if (original.value) element.style.setProperty(property, original.value, original.priority);
+        else element.style.removeProperty(property);
+      }
+      if (!hadStyleAttribute && !element.style.length) element.removeAttribute('style');
     }
-    if (!hadStyleAttribute && !target.style.length) target.removeAttribute('style');
-    saved.clear();
-    target = null;
+    states.clear();
   };
 
-  const apply = (element: HTMLElement, declarations: Record<string, string>): void => {
-    if (target !== element) {
-      revert();
-      hadStyleAttribute = element.hasAttribute('style');
+  const applyTo = (element: HTMLElement, declarations: Record<string, string>): void => {
+    let state = states.get(element);
+    if (!state) {
+      state = { hadStyleAttribute: element.hasAttribute('style'), saved: new Map() };
+      states.set(element, state);
     }
-    target = element;
     for (const [property, value] of Object.entries(declarations)) {
-      if (!saved.has(property)) {
-        saved.set(property, {
+      if (!CSS.supports(property, value)) continue;
+      if (!state.saved.has(property)) {
+        state.saved.set(property, {
           value: element.style.getPropertyValue(property),
           priority: element.style.getPropertyPriority(property),
         });
@@ -60,7 +62,14 @@ export const createPreview = () => {
     }
   };
 
-  const hasChanges = (): boolean => saved.size > 0;
+  const apply = (elements: HTMLElement | HTMLElement[], declarations: Record<string, string>): void => {
+    const targets = Array.isArray(elements) ? elements : [elements];
+    const isSameTargets = targets.length === states.size && targets.every((element) => states.has(element));
+    if (!isSameTargets) revert();
+    for (const element of targets) applyTo(element, declarations);
+  };
+
+  const hasChanges = (): boolean => states.size > 0;
 
   return { apply, revert, hasChanges };
 };

@@ -1,0 +1,106 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.divider { width: 1px; height: 22px; background: var(--line); }
+.spacer { flex: 1; }
+.muted { color: var(--text-muted); }
+
+.user { display: flex; align-items: center; gap: 10px; }
+.user-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.user-name { font-weight: 600; }
+.user-role { font-size: 12px; color: var(--text-muted); }
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--navy-tint);
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.layout {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+}
+
+.sidebar {
+  flex: 0 0 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sidebar-title { padding: 0 6px 8px; }
+.sidebar-note { margin: 0; padding: 0 6px; }
+
+.project {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+}
+.project:hover { background: var(--surface-muted); }
+.project.is-active { background: var(--navy-tint); border-color: #c9d3dd; }
+
+.project-mark {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #eeede8;
+  color: #4a535c;
+  font-size: 12px;
+  font-weight: 600;
+}
+.project.is-active .project-mark { background: var(--navy); color: #fff; }
+
+.project-text { display: flex; flex-direction: column; min-width: 0; }
+.project-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-meta { font-size: 12px; color: var(--text-muted); }
+
+.content { flex: 1; min-width: 0; display: flex; }
+
+@media (max-width: 760px) {
+  .layout { flex-direction: column; }
+  .sidebar { flex-basis: auto; }
+  .user-text { display: none; }
+}

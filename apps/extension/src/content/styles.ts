@@ -183,7 +183,9 @@ textarea:focus { outline: none; border-color: var(--pf-accent); }
 .pin:hover { border-color: #fff; filter: brightness(1.08); }
 .pin.is-active { box-shadow: 0 2px 8px rgb(0 0 0 / 0.3), 0 0 0 5px rgb(182 90 60 / 0.25); }
 .pin[data-status='AI_WORKING'], .pin[data-status='PREVIEW_READY'] { background: #4f725d; }
-.pin[data-status='PR_OPEN'], .pin[data-status='WAITING_DEPLOY'] { background: #58728a; }
+.pin[data-status='PR_OPEN'], .pin[data-status='WAITING_DEPLOY'], .pin[data-status='APPROVED'] { background: #58728a; }
+.pin[data-status='AI_WORKING'] { animation: pf-pulse 1.4s ease-in-out infinite; }
+@keyframes pf-pulse { 50% { box-shadow: 0 2px 6px rgb(0 0 0 / 0.28), 0 0 0 6px rgb(79 114 93 / 0.25); } }
 .pin[data-status='TASK_CREATED'] { background: #687078; }
 
 .send-form { display: flex; flex-direction: column; }
@@ -203,8 +205,22 @@ textarea:focus { outline: none; border-color: var(--pf-accent); }
   background: #b65a3c;
 }
 .status[data-status='AI_WORKING'], .status[data-status='PREVIEW_READY'] { background: #4f725d; }
-.status[data-status='PR_OPEN'], .status[data-status='WAITING_DEPLOY'] { background: #58728a; }
+.status[data-status='PR_OPEN'], .status[data-status='WAITING_DEPLOY'], .status[data-status='APPROVED'] { background: #58728a; }
 .status[data-status='TASK_CREATED'] { background: #687078; }
+.thinking { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--pf-muted); }
+.thinking-dot { width: 8px; height: 8px; border-radius: 50%; background: #4f725d; animation: pf-blink 1s ease-in-out infinite; }
+@keyframes pf-blink { 50% { opacity: 0.25; } }
+.proposal {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #3d5a49;
+  border-radius: 8px;
+  background: color-mix(in srgb, #4f725d 10%, var(--pf-surface));
+}
+.proposal-title { font-weight: 600; margin-bottom: 6px; }
+.proposal-changes { margin-bottom: 10px; }
+.proposal .actions { margin-top: 0; }
+button.approve { background: #4f725d; border-color: #4f725d; color: #fff; }
 .tech-details { margin-top: 18px; border-top: 1px solid var(--pf-line); }
 .tech-details summary { padding-top: 12px; cursor: pointer; color: var(--pf-muted); font-size: 12px; }
 `;

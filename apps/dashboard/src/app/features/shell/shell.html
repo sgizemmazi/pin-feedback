@@ -1,0 +1,48 @@
+<header class="topbar">
+  <div class="brand">
+    <app-logo />
+    <span>Patchwork</span>
+  </div>
+  <span class="divider"></span>
+  <span class="muted">Ajans paneli</span>
+  <span class="spacer"></span>
+
+  @if (auth.user(); as user) {
+    <div class="user">
+      <span class="user-text">
+        <span class="user-name">{{ user.name }}</span>
+        <span class="user-role">{{ roleLabel() }}</span>
+      </span>
+      <span class="avatar" aria-hidden="true">{{ initials(user.name) }}</span>
+    </div>
+  }
+  <button class="btn" type="button" (click)="auth.logout()">Çıkış</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Projeler">
+    <span class="label sidebar-title">Projeler</span>
+
+    @if (projects.isLoading()) {
+      <p class="muted sidebar-note">Yükleniyor…</p>
+    } @else if (projects.error()) {
+      <p class="error-text sidebar-note">Projeler yüklenemedi.</p>
+    } @else {
+      @for (project of projects.value(); track project.id) {
+        <a class="project" [routerLink]="['/projects', project.id]" routerLinkActive="is-active">
+          <span class="project-mark" aria-hidden="true">{{ initials(project.name) }}</span>
+          <span class="project-text">
+            <span class="project-name">{{ project.name }}</span>
+            <span class="project-meta">{{ project._count.pins }} yorum</span>
+          </span>
+        </a>
+      } @empty {
+        <p class="muted sidebar-note">Henüz atandığın bir proje yok.</p>
+      }
+    }
+  </nav>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

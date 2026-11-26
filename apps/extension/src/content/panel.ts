@@ -1,4 +1,4 @@
-import type { ApiMessage, ApiPin, ElementInspection, MatchedCssRule } from '@pin/shared';
+import type { ApiMessage, ApiPin, ApiProposal, ElementInspection, MatchedCssRule } from '@pin/shared';
 import { STATUS_LABELS } from './pins';
 import { h } from './dom';
 
@@ -168,12 +168,57 @@ const renderMessage = (message: ApiMessage): HTMLElement => {
   );
 };
 
-export const renderThread = (pin: ApiPin, onReply: (text: string) => Promise<string | null>): HTMLElement[] => [
-  h(
-    'section',
-    {},
-    h('div', { class: 'status-row' }, h('span', { class: 'status', 'data-status': pin.status }, STATUS_LABELS[pin.status])),
-    h('div', { class: 'messages' }, ...pin.messages.map(renderMessage)),
-  ),
-  h('section', {}, renderSendForm('Cevap yaz…', 'Gönder', onReply)),
-];
+/** Müşterinin henüz cevaplamadığı son AI önerisi (varsa). */
+export const pendingProposalOf = (pin: ApiPin): ApiProposal | null => {
+  const latest = pin.proposals.at(-1);
+  return pin.status === 'PREVIEW_READY' && latest?.decision === 'PENDING' ? latest : null;
+};
+
+export type ThreadHandlers = {
+  onReply: (text: string) => Promise<string | null>;
+  onDecide: (proposal: ApiProposal, decision: 'APPROVED' | 'REJECTED') => Promise<string | null>;
+};
+
+const renderProposal = (pin: ApiPin, proposal: ApiProposal, onDecide: ThreadHandlers['onDecide']): HTMLElement => {
+  const error = h('div', { class: 'error' });
+  const approve = h('button', { type: 'button', class: 'approve' }, 'Olmuş');
+  const reject = h('button', { type: 'button' }, 'Olmamış');
+  const decide = async (decision: 'APPROVED' | 'REJECTED') => {
+    approve.disabled = true;
+    reject.disabled = true;
+    error.textContent = (await onDecide(proposal, decision)) ?? '';
+    approve.disabled = false;
+    reject.disabled = false;
+  };
+  approve.addEventListener('click', () => void decide('APPROVED'));
+  reject.addEventListener('click', () => void decide('REJECTED'));
+
+  const appliesToMany = proposal.targetSelector !== pin.selector;
+  return h(
+    'div',
+    { class: 'proposal' },
+    h('div', { class: 'proposal-title' }, 'Önizleme şu an ekranında'),
+    h('div', { class: 'proposal-changes' }, ...renderDeclarations(proposal.cssChanges)),
+    appliesToMany
+      ? h('div', { class: 'muted', style: 'margin-bottom:10px;font-size:12px' }, `Aynı türdeki bütün elementlere uygulanır: ${proposal.targetSelector}`)
+      : null,
+    h('div', { class: 'actions' }, approve, reject),
+    error,
+  );
+};
+
+export const renderThread = (pin: ApiPin, handlers: ThreadHandlers): HTMLElement[] => {
+  const proposal = pendingProposalOf(pin);
+  const isThinking = pin.status === 'AI_WORKING';
+  return [
+    h(
+      'section',
+      {},
+      h('div', { class: 'status-row' }, h('span', { class: 'status', 'data-status': pin.status }, STATUS_LABELS[pin.status])),
+      h('div', { class: 'messages' }, ...pin.messages.map(renderMessage)),
+      isThinking ? h('div', { class: 'thinking' }, h('span', { class: 'thinking-dot' }), 'Patchwork AI düşünüyor…') : null,
+      proposal ? renderProposal(pin, proposal, handlers.onDecide) : null,
+    ),
+    isThinking ? null : h('section', {}, renderSendForm('Cevap yaz…', 'Gönder', handlers.onReply)),
+  ].filter((node): node is HTMLElement => node !== null);
+};

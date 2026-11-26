@@ -1,1 +1,89 @@
-/* You can add global styles to this file, and also import other style files */
+/* Tasarım değişkenleri (design tokens). Renkleri değiştirmek için sadece burayı düzenle. */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-muted: #fafaf8;
+  --line: #dde1e4;
+  --text: #1c2228;
+  --text-muted: #5b636b;
+
+  --navy: #23415e;
+  --navy-tint: #edf1f5;
+  --green: #4f725d;
+  --green-tint: #e4ece6;
+  --green-text: #3b5a47;
+  --terra: #b65a3c;
+  --terra-tint: #f5e6e0;
+  --terra-text: #96462c;
+  --steel: #58728a;
+  --steel-tint: #e5ebf0;
+  --steel-text: #435b70;
+  --graphite: #687078;
+  --graphite-tint: #ecedee;
+  --graphite-text: #50575e;
+
+  --radius: 8px;
+  --font: Geist, system-ui, -apple-system, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 13px/1.45 var(--font);
+  color: var(--text);
+  background: var(--bg);
+}
+
+button, input, textarea { font: inherit; color: inherit; }
+a { color: var(--navy); }
+code { font-family: var(--mono); font-size: 12px; }
+
+/* Ortak butonlar */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn:hover { border-color: #c4cad0; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn-primary { color: #fff; background: var(--navy); border-color: var(--navy); font-weight: 600; }
+.btn-primary:hover { background: #1a3248; border-color: #1a3248; }
+
+.field {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.field:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
+
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.error-text { color: var(--terra-text); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

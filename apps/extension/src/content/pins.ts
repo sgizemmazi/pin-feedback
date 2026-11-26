@@ -5,6 +5,7 @@ export const STATUS_LABELS: Record<PinStatus, string> = {
   OPEN: 'Açık',
   AI_WORKING: 'AI çalışıyor',
   PREVIEW_READY: 'Önizleme hazır',
+  APPROVED: 'Onaylandı',
   PR_OPEN: 'PR açık',
   WAITING_DEPLOY: 'Yayın bekleniyor',
   TASK_CREATED: "Developer'a iletildi",

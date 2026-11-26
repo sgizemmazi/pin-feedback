@@ -1,0 +1,26 @@
+<main class="page">
+  <form class="card" (ngSubmit)="submit()" #form="ngForm">
+    <div class="brand">
+      <app-logo [size]="28" />
+      <span>Patchwork</span>
+    </div>
+    <h1>Ajans paneline giriş</h1>
+
+    <label>
+      <span class="label">E-posta</span>
+      <input class="field" type="email" name="email" autocomplete="username" required [(ngModel)]="email" />
+    </label>
+    <label>
+      <span class="label">Şifre</span>
+      <input class="field" type="password" name="password" autocomplete="current-password" required minlength="8" [(ngModel)]="password" />
+    </label>
+
+    @if (error(); as message) {
+      <p class="error-text" role="alert">{{ message }}</p>
+    }
+
+    <button class="btn btn-primary" type="submit" [disabled]="form.invalid || isSubmitting()">
+      {{ isSubmitting() ? 'Giriş yapılıyor…' : 'Giriş yap' }}
+    </button>
+  </form>
+</main>

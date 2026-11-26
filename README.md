@@ -25,7 +25,7 @@ npm run db:up            # Postgres + Redis (Docker gerekir)
 
 npm run dev:extension    # eklentiyi izleme modunda derler
 npm run dev:api          # http://localhost:3000
-npm run dev:dashboard    # http://localhost:4200
+npm run dev:dashboard    # http://localhost:4300
 ```
 
 ### Eklentiyi Chrome'a yükleme
