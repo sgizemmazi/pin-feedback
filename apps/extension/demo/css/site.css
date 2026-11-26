@@ -17,3 +17,6 @@ body { margin: 0; font-family: Georgia, serif; color: #1f2933; background: #faf7
   .cards { grid-template-columns: 1fr; }
   .hero h1 { font-size: 34px; }
 }
+
+/* Pin Feedback #5: açık mavi olsun */
+a.btn.btn-primary { background-color: #2563eb; }
