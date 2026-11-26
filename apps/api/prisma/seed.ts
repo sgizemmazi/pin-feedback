@@ -57,6 +57,8 @@ const main = async () => {
     data: {
       name: 'Demo site (local)',
       siteUrl: 'http://localhost:5555',
+      // Demo sitenin dosyaları bu repoda: apps/extension/demo. PR'lar buraya açılır.
+      githubRepo: 'sgizemmazi/pin-feedback',
       organizationId: org.id,
       members: { create: [{ userId: developer.id }, { userId: client.id }] },
     },
@@ -76,11 +78,11 @@ const main = async () => {
       messages: {
         create: [
           { authorType: 'USER', authorId: client.id, body: 'The headline feels too low on desktop. Can it align with the cards?' },
-          { authorType: 'AI', body: 'I can move it up by reducing the top margin on the hero headline.' },
+          { authorType: 'AI', body: 'I moved it up by reducing the top margin. Please check the preview on your screen.' },
         ],
       },
       proposals: {
-        create: { cssChanges: { 'margin-top': '48px', media: '(min-width: 1024px)' } },
+        create: { cssChanges: { 'margin-top': '48px' }, targetSelector: 'section.hero h1' },
       },
     },
   });

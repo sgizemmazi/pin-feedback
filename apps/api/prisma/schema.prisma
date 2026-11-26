@@ -26,6 +26,7 @@ enum PinStatus {
   OPEN           // yeni yorum
   AI_WORKING     // AI çalışıyor
   PREVIEW_READY  // AI önizleme hazırladı, müşteri bakacak
+  APPROVED       // müşteri "olmuş" dedi, PR hazırlanacak
   PR_OPEN        // PR açıldı
   WAITING_DEPLOY // PR birleşti, yayına alınmayı bekliyor
   TASK_CREATED   // developer'a iş açıldı
@@ -124,6 +125,8 @@ model Pin {
   textSnippet String?            // elementin yazısı, yedek çapa
   positionX   Float              // sayfadaki yeri (yüzde), son yedek
   positionY   Float
+  // Eklentinin gördüğü CSS bilgisi: hangi kurallar, hangi dosyadan. AI bununla karar verir.
+  elementContext Json?
   status      PinStatus @default(OPEN)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -158,6 +161,7 @@ model Message {
 model Proposal {
   id            String           @id @default(cuid())
   cssChanges    Json             // örn: { "background-color": "#e11d48" }
+  targetSelector String @default("") // değişiklik nereye: sadece bu element mi, aynı class'taki hepsi mi
   screenshotUrl String?          // önizlemenin ekran görüntüsü
   decision      ProposalDecision @default(PENDING)
   createdAt     DateTime         @default(now())

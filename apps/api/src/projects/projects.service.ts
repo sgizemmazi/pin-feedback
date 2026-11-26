@@ -33,4 +33,17 @@ export class ProjectsService {
     if (!project) throw new NotFoundException('Proje bulunamadı.');
     return project;
   }
+
+  /** Bu projede task atanabilecek kişiler: firmanın yöneticileri ve projenin developer'ları. */
+  async findAssignees(user: AuthUser, projectId: string) {
+    await this.findAccessible(user, projectId);
+    return this.prisma.user.findMany({
+      where: {
+        organizationId: user.organizationId,
+        OR: [{ role: 'ADMIN' }, { role: 'DEVELOPER', memberships: { some: { projectId } } }],
+      },
+      select: { id: true, name: true, role: true },
+      orderBy: { name: 'asc' },
+    });
+  }
 }

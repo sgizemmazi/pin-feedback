@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsNumber, IsObject, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreatePinDto {
   @IsUrl({ require_tld: false }, { message: 'Sayfa adresi geçersiz.' })
@@ -22,6 +22,11 @@ export class CreatePinDto {
   @Min(0)
   @Max(1)
   positionY: number;
+
+  /** Eklentinin topladığı CSS bilgisi. AI karar verirken kullanır. */
+  @IsOptional()
+  @IsObject()
+  elementContext?: Record<string, unknown>;
 
   /** Balondaki ilk mesaj */
   @IsString()

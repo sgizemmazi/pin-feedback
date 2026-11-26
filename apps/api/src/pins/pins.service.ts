@@ -1,48 +1,41 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { FeedbackAiService } from '../ai/feedback-ai.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type { CreatePinDto } from './dto/create-pin.dto.js';
+import type { CreateTaskDto } from './dto/create-task.dto.js';
+import type { UpdateStatusDto } from './dto/update-status.dto.js';
 import { belongsToSite, normalizePageUrl } from './page-url.js';
-
-const MESSAGE_SELECT = {
-  id: true,
-  body: true,
-  authorType: true,
-  createdAt: true,
-  author: { select: { name: true } },
-} as const;
-
-/** Eklentiye ve dashboard'a giden balon bilgisi. Gizli alan içermez. */
-const PIN_SELECT = {
-  id: true,
-  number: true,
-  pageUrl: true,
-  selector: true,
-  textSnippet: true,
-  positionX: true,
-  positionY: true,
-  status: true,
-  createdAt: true,
-  createdBy: { select: { name: true } },
-  messages: { orderBy: { createdAt: 'asc' }, select: MESSAGE_SELECT },
-} as const;
+import { MESSAGE_SELECT, PIN_SELECT } from './pin-select.js';
 
 @Injectable()
 export class PinsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projects: ProjectsService,
+    private readonly ai: FeedbackAiService,
   ) {}
 
-  /** Bir sayfadaki açık balonlar. RESOLVED olanlar sitede görünmez (madde 6). */
-  async listOpen(user: AuthUser, projectId: string, pageUrl?: string) {
+  /** Tek balon. Eklenti AI'ın işi bitti mi diye bunu tekrar tekrar sorar. */
+  async findOne(user: AuthUser, pinId: string) {
+    await this.findAccessiblePin(user, pinId);
+    return this.prisma.pin.findUniqueOrThrow({ where: { id: pinId }, select: PIN_SELECT });
+  }
+
+  /**
+   * Projedeki balonlar.
+   * Eklenti çözülmüşleri istemez: RESOLVED olanlar sitede görünmez (madde 6).
+   * Dashboard ise geçmişi görmek için onları da ister.
+   */
+  async list(user: AuthUser, projectId: string, options: { pageUrl?: string; includeResolved?: boolean }) {
     await this.projects.findAccessible(user, projectId);
     return this.prisma.pin.findMany({
       where: {
         projectId,
-        status: { not: 'RESOLVED' },
-        ...(pageUrl ? { pageUrl: normalizePageUrl(pageUrl) } : {}),
+        ...(options.includeResolved ? {} : { status: { not: 'RESOLVED' as const } }),
+        ...(options.pageUrl ? { pageUrl: normalizePageUrl(options.pageUrl) } : {}),
       },
       orderBy: { number: 'asc' },
       select: PIN_SELECT,
@@ -56,7 +49,7 @@ export class PinsService {
     }
 
     // Numara verme ve kaydetme tek işlem (transaction): ikisi birlikte olur ya da hiç olmaz.
-    return this.prisma.$transaction(async (tx) => {
+    const pin = await this.prisma.$transaction(async (tx) => {
       const last = await tx.pin.aggregate({ where: { projectId }, _max: { number: true } });
       return tx.pin.create({
         data: {
@@ -66,6 +59,8 @@ export class PinsService {
           textSnippet: input.textSnippet,
           positionX: input.positionX,
           positionY: input.positionY,
+          elementContext: input.elementContext as Prisma.InputJsonValue | undefined,
+          status: 'AI_WORKING', // AI hemen işe başlıyor
           projectId,
           createdById: user.id,
           messages: { create: { authorType: 'USER', authorId: user.id, body: input.body } },
@@ -73,16 +68,77 @@ export class PinsService {
         select: PIN_SELECT,
       });
     });
+
+    this.ai.processInBackground(pin.id);
+    return pin;
+  }
+
+  /** Balonu bulur ve kişinin o balonun projesine erişimi var mı kontrol eder. */
+  private async findAccessiblePin(user: AuthUser, pinId: string) {
+    const pin = await this.prisma.pin.findUnique({ where: { id: pinId }, select: { id: true, projectId: true } });
+    if (!pin) throw new NotFoundException('Balon bulunamadı.');
+    await this.projects.findAccessible(user, pin.projectId);
+    return pin;
   }
 
   async reply(user: AuthUser, pinId: string, body: string) {
-    const pin = await this.prisma.pin.findUnique({ where: { id: pinId }, select: { projectId: true } });
-    if (!pin) throw new NotFoundException('Balon bulunamadı.');
-    await this.projects.findAccessible(user, pin.projectId);
+    await this.findAccessiblePin(user, pinId);
 
-    return this.prisma.message.create({
+    const message = await this.prisma.message.create({
       data: { pinId, body, authorType: 'USER', authorId: user.id },
       select: MESSAGE_SELECT,
+    });
+
+    // Müşteri AI'ın sorusuna cevap verdiyse ya da önizlemeye yorum yazdıysa AI tekrar düşünür.
+    // Developer'ın cevapları AI'ı tetiklemez: o noktada konu insana geçmiştir.
+    const { status } = await this.prisma.pin.findUniqueOrThrow({ where: { id: pinId }, select: { status: true } });
+    if (user.role === 'CLIENT' && (status === 'OPEN' || status === 'PREVIEW_READY')) {
+      await this.prisma.pin.update({ where: { id: pinId }, data: { status: 'AI_WORKING' } });
+      this.ai.processInBackground(pinId);
+    }
+    return message;
+  }
+
+  /** Müşteri önizleme için "olmuş" ya da "olmamış" dedi. */
+  async decideProposal(user: AuthUser, proposalId: string, decision: 'APPROVED' | 'REJECTED') {
+    const proposal = await this.prisma.proposal.findUnique({ where: { id: proposalId } });
+    if (!proposal) throw new NotFoundException('Öneri bulunamadı.');
+    await this.findAccessiblePin(user, proposal.pinId);
+    if (proposal.decision !== 'PENDING') throw new ConflictException('Bu öneri zaten cevaplanmış.');
+    return this.ai.decide(proposal, decision);
+  }
+
+  /** Developer yorumu "çözüldü" diye kapatır ya da yeniden açar. */
+  async updateStatus(user: AuthUser, pinId: string, input: UpdateStatusDto) {
+    await this.findAccessiblePin(user, pinId);
+    return this.prisma.pin.update({ where: { id: pinId }, data: { status: input.status }, select: PIN_SELECT });
+  }
+
+  /**
+   * Madde 7 ve 11: AI'ın ya da developer'ın hemen çözemediği istek için iş (task) açılır.
+   * Task ve balonun durumu tek işlemde değişir.
+   */
+  async createTask(user: AuthUser, pinId: string, input: CreateTaskDto) {
+    const pin = await this.findAccessiblePin(user, pinId);
+
+    if (input.assigneeId) {
+      const assignees = await this.projects.findAssignees(user, pin.projectId);
+      if (!assignees.some((assignee) => assignee.id === input.assigneeId)) {
+        throw new BadRequestException('Bu kişiye bu projede task atanamaz.');
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.task.create({
+        data: {
+          title: input.title,
+          description: input.description,
+          projectId: pin.projectId,
+          pinId: pin.id,
+          assigneeId: input.assigneeId,
+        },
+      });
+      return tx.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' }, select: PIN_SELECT });
     });
   }
 }
