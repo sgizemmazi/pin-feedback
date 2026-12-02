@@ -23,3 +23,6 @@ a.btn.btn-primary { background-color: #2563eb; }
 
 /* Pin Feedback #7: button mor olsun */
 article.card:nth-of-type(2) > button.btn.btn-primary { background-color: #7c3aed; }
+
+/* Pin Feedback #11: yazı rengi beyaz olsun */
+#atolye { color: #ffffff; }
