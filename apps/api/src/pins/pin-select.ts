@@ -23,7 +23,7 @@ export const PIN_SELECT = {
   messages: { orderBy: { createdAt: 'asc' }, select: MESSAGE_SELECT },
   proposals: {
     orderBy: { createdAt: 'asc' },
-    select: { id: true, cssChanges: true, targetSelector: true, decision: true, createdAt: true },
+    select: { id: true, cssChanges: true, targetSelector: true, textChange: true, decision: true, createdAt: true },
   },
   pullRequests: {
     orderBy: { createdAt: 'asc' },

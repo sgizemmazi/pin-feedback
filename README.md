@@ -24,7 +24,7 @@ Roles: **admins** see every project, **developers** only their assigned projects
 
 ## Run it locally
 
-Requirements: Node.js 24, Docker Desktop, Chrome.
+Requirements: Node.js 20.19 or newer, Docker Desktop, Chrome.
 
 ```bash
 npm install

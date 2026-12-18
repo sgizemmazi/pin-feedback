@@ -1,10 +1,12 @@
 import type { ApiMessage, ApiPin, ApiProject, ApiProposal, ElementInspection } from '@pin/shared';
 import { api } from '../lib/api';
 import { buildAnchor } from './anchor';
+import { createBubble, type AnchorRect } from './bubble';
+import { captureScreenshot } from './screenshot';
 import { h } from './dom';
 import { inspectElement } from './inspector';
 import { pendingProposalOf, renderComposer, renderInspection, renderThread } from './panel';
-import { createPinLayer } from './pins';
+import { createPinLayer, PIN_SIZE, screenPositionOf } from './pins';
 import { createPreview, parseDeclarations } from './preview';
 import { OVERLAY_CSS } from './styles';
 
@@ -15,7 +17,26 @@ const MAX_CONTEXT_RULES = 12;
 const MAX_PREVIEW_ELEMENTS = 200;
 
 /** AI'a gidecek CSS bilgisi: en etkili son kurallar, sonuç değerler. Okunamayan dosyalar atlanır. */
-const toElementContext = (inspection: ElementInspection) => ({
+const MAX_TEXT_LENGTH = 300;
+
+/** Sadece yazıdan oluşan elementler (buton, link, başlık gibi) güvenle yeniden yazılabilir. */
+const isTextOnly = (element: Element) => element.children.length === 0 && Boolean(element.textContent?.trim());
+
+/**
+ * Elementin yazısı ve aynı yazıya sahip elementler arasındaki sırası.
+ * Sayfada üç tane "İncele" varsa, PR'da hangisinin değişeceğini bu sıra söyler.
+ */
+const textInfoOf = (element: Element) => {
+  if (!isTextOnly(element)) return { text: null, textEditable: false, textMatch: null };
+  const text = element.textContent!.trim().slice(0, MAX_TEXT_LENGTH);
+  const sameText = Array.from(document.body.querySelectorAll('*')).filter(
+    (candidate) => isTextOnly(candidate) && candidate.textContent!.trim() === text,
+  );
+  return { text, textEditable: true, textMatch: { count: sameText.length, index: sameText.indexOf(element) } };
+};
+
+const toElementContext = (element: Element, inspection: ElementInspection) => ({
+  ...textInfoOf(element),
   tagName: inspection.anchor.tagName,
   matchedRules: inspection.matchedRules.filter((rule) => !rule.unreadable).slice(-MAX_CONTEXT_RULES),
   inlineStyle: inspection.inlineStyle,
@@ -66,15 +87,7 @@ export const createOverlay = () => {
   const selection = createHighlight();
   selection.box.classList.add('is-selected');
 
-  const panelTitle = h('div', { class: 'panel-title' });
-  const panelBody = h('div', { class: 'panel-body' });
-  const closePanelButton = h('button', { type: 'button' }, 'Kapat');
-  const panel = h(
-    'aside',
-    { class: 'panel', hidden: '' },
-    h('div', { class: 'panel-header' }, panelTitle, closePanelButton),
-    panelBody,
-  );
+  const bubble = createBubble();
 
   const toolbarStatus = h('span', { class: 'toolbar-hint' }, 'Bir elemente tıkla');
   const exitButton = h('button', { type: 'button' }, 'Çık');
@@ -97,10 +110,11 @@ export const createOverlay = () => {
   let frame = 0;
   let pollTimer = 0;
   let pollingPinId: string | null = null;
+  let composerCount = 0;
 
   const pinLayer = createPinLayer((pin) => openThread(pin.id));
 
-  shadow.append(h('style', {}, OVERLAY_CSS), hover.box, selection.box, pinLayer.layer, panel, toolbar);
+  shadow.append(h('style', {}, OVERLAY_CSS), hover.box, selection.box, pinLayer.layer, bubble.element, toolbar);
 
   const isOwnEvent = (event: Event): boolean => event.target === host;
 
@@ -110,6 +124,7 @@ export const createOverlay = () => {
       hover.show(hovered !== selected ? hovered : null);
       selection.show(selected);
       pinLayer.reposition();
+      bubble.position();
     });
   };
 
@@ -130,11 +145,17 @@ export const createOverlay = () => {
     renderPins();
   };
 
-  const showPanel = (title: (Node | string)[], content: Node[]): void => {
-    panelTitle.replaceChildren(...title);
-    panelBody.replaceChildren(...content);
-    panelBody.scrollTop = 0;
-    panel.hidden = false;
+  /** Balon, pin ekranda nerede duruyorsa onun yanına bağlanır. */
+  const pinAnchor = (pinId: string) => (): AnchorRect | null => {
+    const pin = pins.find((candidate) => candidate.id === pinId);
+    if (!pin) return null;
+    const { left, top } = screenPositionOf(pin);
+    return { left, top, width: PIN_SIZE, height: PIN_SIZE };
+  };
+
+  const elementAnchor = (element: Element) => (): AnchorRect => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, width: rect.width, height: Math.min(rect.height, 40) };
   };
 
   const closePanel = (): void => {
@@ -142,7 +163,7 @@ export const createOverlay = () => {
     preview.revert();
     selected = null;
     openPinId = null;
-    panel.hidden = true;
+    bubble.close();
     renderPins();
     refresh();
   };
@@ -200,14 +221,22 @@ export const createOverlay = () => {
     preview.revert();
     selected = null;
     openPinId = pin.id;
-    showPanel(
-      [h('code', {}, `#${pin.number}`), ' Yorum'],
-      renderThread(pin, { onReply: (text) => replyTo(pin.id, text), onDecide: decide }),
-    );
+    bubble.open({
+      key: `pin:${pin.id}`,
+      title: [h('span', { class: 'bubble-number', 'data-status': pin.status }, String(pin.number)), 'Yorum'],
+      content: renderThread(pin, { onReply: (text) => replyTo(pin.id, text), onDecide: decide }),
+      anchor: pinAnchor(pin.id),
+      scroll: 'bottom', // en yeni mesaj görünsün
+    });
 
     // Madde 10: AI'ın önerisi müşterinin ekranında canlı uygulanır.
     const proposal = pendingProposalOf(pin);
-    if (proposal) preview.apply(elementsFor(proposal.targetSelector), proposal.cssChanges);
+    if (proposal) {
+      if (Object.keys(proposal.cssChanges).length) preview.apply(elementsFor(proposal.targetSelector), proposal.cssChanges);
+      // Yazı her zaman sadece tıklanan elemente uygulanır.
+      const [target] = elementsFor(pin.selector);
+      if (proposal.textChange && target && isTextOnly(target)) preview.applyText(target, proposal.textChange.to);
+    }
 
     if (pin.status === 'AI_WORKING' && pollingPinId !== pin.id) startPolling(pin.id);
     renderPins();
@@ -219,6 +248,9 @@ export const createOverlay = () => {
   const createPin = async (element: HTMLElement, inspection: ElementInspection, text: string): Promise<string | null> => {
     if (!project) return 'Proje bulunamadı.';
     preview.revert(); // "Teknik detay"daki deneme önizlemesi kaydedilmesin
+    selection.show(null);
+    hover.show(null);
+    const screenshot = await captureScreenshot(host, element);
     const anchor = buildAnchor(element);
     const result = await api<ApiPin>(`/projects/${project.id}/pins`, 'POST', {
       pageUrl: location.href,
@@ -226,7 +258,8 @@ export const createOverlay = () => {
       textSnippet: anchor.textSnippet ?? undefined,
       positionX: Math.min(1, Math.max(0, anchor.relativePosition.x)),
       positionY: Math.min(1, Math.max(0, anchor.relativePosition.y)),
-      elementContext: toElementContext(inspection),
+      elementContext: toElementContext(element, inspection),
+      screenshot: screenshot ?? undefined,
       body: text,
     });
     if (!result.ok) return result.message;
@@ -257,10 +290,14 @@ export const createOverlay = () => {
       h('summary', {}, 'Teknik detay'),
       ...renderInspection(inspection, { onPreview: handlePreview, onRevert: handleRevert }),
     );
-    showPanel(
-      ['Yeni yorum: ', h('code', {}, `<${inspection.anchor.tagName}>`)],
-      [renderComposer((text) => createPin(element, inspection, text)), details],
-    );
+    composerCount += 1;
+    bubble.open({
+      key: `new:${composerCount}`,
+      title: ['Yeni yorum ', h('code', {}, `<${inspection.anchor.tagName}>`)],
+      content: [renderComposer((text) => createPin(element, inspection, text)), details],
+      anchor: elementAnchor(element),
+      scroll: 'top',
+    });
   };
 
   // ---------- Sayfa olayları ----------
@@ -293,7 +330,7 @@ export const createOverlay = () => {
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    if (!panel.hidden) closePanel();
+    if (bubble.isOpen()) closePanel();
     else deactivate();
   };
 
@@ -329,7 +366,7 @@ export const createOverlay = () => {
     host.remove();
   }
 
-  closePanelButton.addEventListener('click', closePanel);
+  bubble.closeButton.addEventListener('click', closePanel);
   exitButton.addEventListener('click', deactivate);
 
   return {

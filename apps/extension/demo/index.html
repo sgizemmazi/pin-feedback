@@ -2,31 +2,142 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8" />
-    <title>Demo site — Pin Feedback</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atölye — El yapımı seramik</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Instrument+Sans:wght@400;500;600&display=swap"
+    />
+    <!-- Bütün stiller dış dosyada: Pin Feedback PR'ları bu dosyayı düzenler. -->
     <link rel="stylesheet" href="css/site.css" />
-    <style>
-      .hero .btn-primary { padding: 14px 28px; }
-      .badge-new { background: #fde68a; padding: 2px 8px; border-radius: 999px; font: 12px system-ui; }
-    </style>
   </head>
   <body>
+    <div class="announcement">Kış sırları koleksiyonu 12 Aralık'ta atölyede · Kargo 1.500 ₺ üzeri ücretsiz</div>
+
     <header class="site-header">
-      <div class="logo">Atölye</div>
-      <nav class="nav"><a href="#">Ürünler</a><a href="#">Hakkımızda</a><a href="#">İletişim</a></nav>
+      <a class="wordmark" href="#">Atölye<span class="wordmark-dot">.</span></a>
+      <nav class="nav" aria-label="Ana menü">
+        <a href="#koleksiyon">Koleksiyon</a>
+        <a href="#atolye">Atölye</a>
+        <a href="#dersler">Dersler</a>
+        <a href="#iletisim">İletişim</a>
+      </nav>
+      <a class="cart" href="#">Sepet <span class="cart-count">0</span></a>
     </header>
 
-    <section class="hero">
-      <span class="badge-new">Yeni</span>
-      <h1>El yapımı seramikler, her gün kullanmak için.</h1>
-      <p>Küçük atölyemizde şekillendirip pişirdiğimiz kupalar, tabaklar ve vazolar.</p>
-      <a class="btn btn-primary" href="https://example.com">Koleksiyonu gör</a>
-      <button class="btn btn-ghost" style="margin-left: 8px">Bize yaz</button>
-    </section>
+    <main>
+      <section class="hero">
+        <div class="hero-text">
+          <p class="eyebrow">Kadıköy, İstanbul · 2014'ten beri</p>
+          <h1 class="hero-title">Elde şekillenir, <em>her gün</em> kullanılır.</h1>
+          <p class="hero-lead">
+            Küçük atölyemizde çarkta şekillendirip iki kez pişirdiğimiz kupalar, tabaklar ve vazolar. Her parça biraz
+            farklıdır; hepsi masanızda yıllarca kalmak için yapılır.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#koleksiyon">Koleksiyonu gör</a>
+            <a class="btn btn-ghost" href="#dersler">Çark dersine katıl</a>
+          </div>
+        </div>
+        <figure class="hero-media">
+          <img src="img/hero.png" alt="Atölye masasında yulaf sırlı kupalar, kil kırmızısı tabaklar ve adaçayı yeşili bir vaza" />
+          <figcaption><span>No. 14</span> Yulaf sırlı kupa ve kış tabakları</figcaption>
+        </figure>
+      </section>
 
-    <section class="cards">
-      <article class="card"><h3>Kupalar</h3><p>Sırlı taş kupalar.</p><button class="btn btn-primary">İncele</button></article>
-      <article class="card"><h3>Tabaklar</h3><p>Günlük kullanım için.</p><button class="btn btn-primary">İncele</button></article>
-      <article class="card"><h3>Vazolar</h3><p>Tek parça üretim.</p><button class="btn btn-primary">İncele</button></article>
-    </section>
+      <ul class="facts" aria-label="Öne çıkanlar">
+        <li>El yapımı, tek tek</li>
+        <li>Gıdaya uygun kurşunsuz sır</li>
+        <li>Bulaşık makinesine uygun</li>
+        <li>Sınırlı sayıda üretim</li>
+      </ul>
+
+      <section class="collection" id="koleksiyon">
+        <header class="section-head">
+          <p class="section-index">01</p>
+          <h2 class="section-title">Koleksiyon</h2>
+          <p class="section-note">Her seri küçük partiler halinde üretilir. Tükenen parçalar bir sonraki fırınla geri gelir.</p>
+        </header>
+
+        <div class="cards">
+          <article class="card">
+            <a class="card-media" href="#"><img src="img/kupalar.png" alt="Yulaf ve kırık beyaz sırlı üç el yapımı kupa" /></a>
+            <div class="card-body">
+              <div class="card-head">
+                <h3 class="card-title">Kupalar</h3>
+                <span class="badge-new">Yeni sır</span>
+              </div>
+              <p class="card-text">Sabah kahvesi için tam avuç dolusu. 320 ml.</p>
+              <div class="card-foot">
+                <span class="price">640 ₺'den başlayan</span>
+                <button class="btn btn-primary" type="button">İncele</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <a class="card-media" href="#"><img src="img/tabaklar.png" alt="Kil kırmızısı ve kömür sırlı el yapımı tabaklar" /></a>
+            <div class="card-body">
+              <div class="card-head">
+                <h3 class="card-title">Tabaklar</h3>
+              </div>
+              <p class="card-text">Kenarları elde düzeltilmiş, günlük sofralar için.</p>
+              <div class="card-foot">
+                <span class="price">780 ₺'den başlayan</span>
+                <button class="btn btn-primary" type="button">İncele</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <a class="card-media" href="#"><img src="img/vazolar.png" alt="Adaçayı yeşili, yulaf ve kömür sırlı üç vazo" /></a>
+            <div class="card-body">
+              <div class="card-head">
+                <h3 class="card-title">Vazolar</h3>
+              </div>
+              <p class="card-text">Tek dal kuru çiçek için ince boyunlu formlar.</p>
+              <div class="card-foot">
+                <span class="price">1.150 ₺'den başlayan</span>
+                <button class="btn btn-primary" type="button">İncele</button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="story" id="atolye">
+        <p class="section-index">02</p>
+        <blockquote class="story-quote">
+          “Kil acele etmeyi sevmez. Bir kupa, çarktan fırına kadar on dört gün sürer.”
+        </blockquote>
+        <div class="story-body">
+          <p>
+            Atölyemiz Moda'da, eski bir matbaanın zemin katında. Kilimizi Çanakkale'den alıyor, sırlarımızı kendimiz
+            karıştırıyoruz. Her parça önce kurumaya, sonra iki ayrı pişirime giriyor.
+          </p>
+          <dl class="stats">
+            <div><dt>Gün</dt><dd>14</dd></div>
+            <div><dt>Pişirim</dt><dd>2</dd></div>
+            <div><dt>Usta</dt><dd>3</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="classes" id="dersler">
+        <div>
+          <p class="eyebrow eyebrow-light">Dersler</p>
+          <h2 class="classes-title">Cumartesi sabahları çark başında.</h2>
+          <p class="classes-text">Dört haftalık başlangıç atölyesi. Malzeme ve iki pişirim dahil, en fazla altı kişi.</p>
+        </div>
+        <a class="btn btn-light" href="#iletisim">Yer ayırt</a>
+      </section>
+    </main>
+
+    <footer class="site-footer" id="iletisim">
+      <a class="wordmark wordmark-small" href="#">Atölye<span class="wordmark-dot">.</span></a>
+      <p>Moda Caddesi 42, Kadıköy · Salı–Cumartesi, 11:00–19:00</p>
+      <p><a href="#">merhaba@atolye.example</a> · <a href="#">Instagram</a></p>
+    </footer>
   </body>
 </html>

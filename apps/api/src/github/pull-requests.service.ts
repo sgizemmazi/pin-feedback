@@ -2,13 +2,26 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isApplied, patchCss, toCssComment } from './css-patcher.js';
 import { planEdit } from './edit-plan.js';
-import { GithubService, parseRepo } from './github.service.js';
+import { GithubService, parseRepo, type RepoRef } from './github.service.js';
 import { findRepoPath } from './source-locator.js';
+import { isSourceFile, MAX_SOURCE_FILES, pageShowsText, planTextEdit, type TextOnPage } from './text-locator.js';
 
 const SYNC_INTERVAL_MS = 60_000;
 
 /** Kullanıcıya gösterilebilecek, sebebi belli hata. */
 class PrError extends Error {}
+
+type TextChange = { from: string; to: string };
+
+type FileEdit = { kind: 'css' | 'text'; path: string; content: string; fileSha: string; summary: string };
+
+/** Eklentinin gönderdiği bilgi: bu yazıya sahip kaç element var, tıklanan kaçıncısı. */
+const textOnPageOf = (context: unknown): TextOnPage | null => {
+  const match = (context as { textMatch?: { count?: unknown; index?: unknown } } | null)?.textMatch;
+  return typeof match?.count === 'number' && typeof match.index === 'number'
+    ? { count: match.count, index: match.index }
+    : null;
+};
 
 const MESSAGES = {
   opened: (number: number) => `PR açıldı (#${number}). Ekip inceleyip birleştirince değişiklik yayına alınacak.`,
@@ -65,31 +78,33 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
     const request = pin.messages[0]?.body ?? '';
     if (!proposal) return;
     const changes = proposal.cssChanges as Record<string, string>;
+    const textChange = proposal.textChange as TextChange | null;
 
     try {
       if (!this.github.isConfigured) throw new PrError('GitHub bağlı değil (GITHUB_TOKEN yok).');
       const repo = parseRepo(pin.project.githubRepo ?? '');
       if (!repo) throw new PrError('Projeye bir GitHub reposu tanımlanmamış.');
 
-      const plan = planEdit(pin.elementContext, proposal.targetSelector);
-      if (!plan) throw new PrError('Değişikliğin yazılacağı CSS dosyası bulunamadı (stil <style> etiketinde ya da başka bir domainde olabilir).');
-
       const base = await this.github.getDefaultBranch(repo);
-      const path = findRepoPath(plan.sourceHref, await this.github.listFiles(repo, base.sha));
-      if (!path) throw new PrError(`${plan.sourceHref} adresindeki dosya repoda bulunamadı.`);
+      const files = await this.github.listFiles(repo, base.sha);
+      const note = toCssComment(`Pin Feedback #${pin.number}: ${request}`);
 
-      const file = await this.github.readFile(repo, path, base.name);
-      const patched = patchCss(file.content, plan.selector, changes, toCssComment(`Pin Feedback #${pin.number}: ${request}`));
+      // Her değişiklik bir dosya düzenlemesine dönüşür. Biri bile yapılamazsa PR açılmaz (ya hepsi ya hiçbiri).
+      const edits: FileEdit[] = [];
+      if (Object.keys(changes).length) edits.push(await this.planCssEdit(repo, base.name, files, pin.elementContext, proposal.targetSelector, changes, note));
+      if (textChange) edits.push(await this.planTextFileEdit(repo, base.name, files, pin.elementContext, textChange));
+
       const branch = `pin-feedback/pin-${pin.number}-${proposal.id.slice(-6)}`;
-
       await this.github.createBranch(repo, branch, base.sha);
-      await this.github.commitFile(repo, {
-        branch,
-        path,
-        content: patched.content,
-        fileSha: file.sha,
-        message: `style: ${toCssComment(request).slice(0, 60)} (Pin Feedback #${pin.number})`,
-      });
+      for (const edit of edits) {
+        await this.github.commitFile(repo, {
+          branch,
+          path: edit.path,
+          content: edit.content,
+          fileSha: edit.fileSha,
+          message: `${edit.kind === 'css' ? 'style' : 'content'}: ${toCssComment(request).slice(0, 60)} (Pin Feedback #${pin.number})`,
+        });
+      }
 
       const pr = await this.github.openPullRequest(repo, {
         head: branch,
@@ -103,14 +118,8 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
           `**Element:** \`${pin.selector}\``,
           '',
           '## Değişiklik',
-          '```css',
-          cssBlock(plan.selector, changes),
-          '```',
-          `Dosya: \`${path}\` (${patched.mode === 'updated-rule' ? 'mevcut kural güncellendi' : 'dosyanın sonuna yeni kural eklendi'})`,
+          ...edits.map((edit) => edit.summary),
           '',
-          patched.mode === 'appended-rule'
-            ? '> Yeni kural sadece tıklanan elementi hedefliyor. Birleştirmeden önce daha sade bir selector\'a taşımak isteyebilirsin.\n'
-            : '',
           'Müşteri bu değişikliği sitedeki canlı önizlemede onayladı.',
           'Bu PR Pin Feedback tarafından açıldı. Birleşip yayına alınınca sitedeki yorum kendiliğinden kapanır.',
         ].join('\n'),
@@ -124,11 +133,15 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       const reason = error instanceof PrError ? error.message : 'GitHub ile konuşurken bir hata oldu.';
       this.logger.error(`Balon ${pinId} için PR açılamadı: ${reason}`, error instanceof PrError ? undefined : error);
+      const approved = [
+        Object.keys(changes).length ? cssBlock(proposal.targetSelector, changes) : '',
+        textChange ? `Yazı: “${textChange.from}” → “${textChange.to}”` : '',
+      ].filter(Boolean).join('\n\n');
       await this.prisma.$transaction([
         this.prisma.task.create({
           data: {
             title: `PR açılamadı: ${request.slice(0, 100)}`,
-            description: `${reason}\n\nMüşterinin onayladığı değişiklik:\n${cssBlock(proposal.targetSelector, changes)}`,
+            description: `${reason}\n\nMüşterinin onayladığı değişiklik:\n${approved}`,
             projectId: pin.projectId,
             pinId: pin.id,
           },
@@ -137,6 +150,70 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
         this.prisma.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' } }),
       ]);
     }
+  }
+
+  /** CSS değişikliği: tarayıcıdaki stil dosyasını repoda bul, kuralı postcss ile düzenle. */
+  private async planCssEdit(
+    repo: RepoRef,
+    branch: string,
+    files: string[],
+    context: unknown,
+    targetSelector: string,
+    changes: Record<string, string>,
+    note: string,
+  ): Promise<FileEdit> {
+    const plan = planEdit(context, targetSelector);
+    if (!plan) throw new PrError('Değişikliğin yazılacağı CSS dosyası bulunamadı (stil <style> etiketinde ya da başka bir domainde olabilir).');
+    const path = findRepoPath(plan.sourceHref, files);
+    if (!path) throw new PrError(`${plan.sourceHref} adresindeki dosya repoda bulunamadı.`);
+
+    const file = await this.github.readFile(repo, path, branch);
+    const patched = patchCss(file.content, plan.selector, changes, note);
+    const how = patched.mode === 'updated-rule' ? 'mevcut kural güncellendi' : 'dosyanın sonuna yeni kural eklendi';
+    return {
+      kind: 'css',
+      path,
+      content: patched.content,
+      fileSha: file.sha,
+      summary: [
+        '```css',
+        cssBlock(plan.selector, changes),
+        '```',
+        `Dosya: \`${path}\` (${how})`,
+        patched.mode === 'appended-rule'
+          ? "> Yeni kural sadece tıklanan elementi hedefliyor. Birleştirmeden önce daha sade bir selector'a taşımak isteyebilirsin."
+          : '',
+      ].join('\n'),
+    };
+  }
+
+  /** Yazı değişikliği: yazıyı kaynak dosyalarda ara; tek ve kesin bir yerde bulursan değiştir. */
+  private async planTextFileEdit(
+    repo: RepoRef,
+    branch: string,
+    files: string[],
+    context: unknown,
+    change: TextChange,
+  ): Promise<FileEdit> {
+    const onPage = textOnPageOf(context);
+    if (!onPage) throw new PrError('Yazının sayfadaki yeri bilinmiyor.');
+
+    const sources = files.filter(isSourceFile);
+    if (sources.length > MAX_SOURCE_FILES) throw new PrError('Repoda çok fazla kaynak dosya var; yazının yeri güvenle bulunamadı.');
+    const contents = await Promise.all(
+      sources.map(async (path) => ({ path, ...(await this.github.readFile(repo, path, branch)) })),
+    );
+
+    const edit = planTextEdit(contents, change.from, change.to, onPage);
+    if (!edit) throw new PrError(`“${change.from}” yazısı kaynak dosyalarda tek ve kesin bir yerde bulunamadı.`);
+    const fileSha = contents.find((file) => file.path === edit.path)!.sha;
+    return {
+      kind: 'text',
+      path: edit.path,
+      content: edit.content,
+      fileSha,
+      summary: `Yazı: “${change.from}” → “${change.to}” (\`${edit.path}\`, sayfadaki ${onPage.index + 1}. “${change.from}”)`,
+    };
   }
 
   /** Açık ve birleşmiş PR'ları kontrol eder. */
@@ -186,19 +263,32 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Birleşen değişiklik canlı sitenin CSS dosyasında görünüyor mu? */
+  /**
+   * Güvenlik: sunucu sadece projenin kendi sitesinden dosya çeker.
+   * Müşterinin gönderdiği bir adres sunucuyu iç ağdaki başka bir yere yönlendiremesin (SSRF).
+   */
+  private async fetchFromSite(url: string, siteUrl: string): Promise<string | null> {
+    if (new URL(url).origin !== new URL(siteUrl).origin) return null;
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    return response.ok ? response.text() : null;
+  }
+
   private async checkLive(pullRequest: SyncedPullRequest): Promise<void> {
     const { pin } = pullRequest;
     const proposal = pin.proposals[0];
     if (!proposal) return;
-    const plan = planEdit(pin.elementContext, proposal.targetSelector);
-    if (!plan) return;
+    const changes = proposal.cssChanges as Record<string, string>;
+    const textChange = proposal.textChange as TextChange | null;
 
-    // Güvenlik: sunucu sadece projenin kendi sitesinden dosya çeker (müşterinin verdiği adres iç ağa yönlendirilemesin).
-    if (new URL(plan.sourceHref).origin !== new URL(pin.project.siteUrl).origin) return;
-
-    const response = await fetch(plan.sourceHref, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) return;
-    if (!isApplied(await response.text(), plan.selector, proposal.cssChanges as Record<string, string>)) return;
+    if (Object.keys(changes).length) {
+      const plan = planEdit(pin.elementContext, proposal.targetSelector);
+      const css = plan ? await this.fetchFromSite(plan.sourceHref, pin.project.siteUrl) : null;
+      if (!plan || css === null || !isApplied(css, plan.selector, changes)) return;
+    }
+    if (textChange) {
+      const html = await this.fetchFromSite(pin.pageUrl, pin.project.siteUrl);
+      if (html === null || !pageShowsText(html, textChange.to)) return;
+    }
 
     await this.prisma.$transaction([
       this.prisma.pullRequest.update({ where: { id: pullRequest.id }, data: { status: 'DEPLOYED' } }),
@@ -212,8 +302,9 @@ type SyncedPullRequest = Awaited<ReturnType<PrismaService['pullRequest']['findMa
   pin: {
     id: string;
     projectId: string;
+    pageUrl: string;
     elementContext: unknown;
     project: { githubRepo: string | null; siteUrl: string };
-    proposals: { targetSelector: string; cssChanges: unknown }[];
+    proposals: { targetSelector: string; cssChanges: unknown; textChange: unknown }[];
   };
 };

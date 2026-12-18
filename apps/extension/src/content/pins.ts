@@ -12,7 +12,7 @@ export const STATUS_LABELS: Record<PinStatus, string> = {
   RESOLVED: 'Çözüldü',
 };
 
-const PIN_SIZE = 26;
+export const PIN_SIZE = 26;
 
 /** Balonun ait olduğu elementi bulur. Selector artık eşleşmiyorsa null. */
 const findAnchorElement = (pin: ApiPin): Element | null => {
@@ -28,7 +28,7 @@ const findAnchorElement = (pin: ApiPin): Element | null => {
  * Önce elementi bulmaya çalışır (sol üst köşesine oturur; geniş blok elementlerde bile yazının başında görünür).
  * Element yoksa kayıttaki yüzde konumuna düşer: site değişse bile balon kaybolmaz.
  */
-const screenPositionOf = (pin: ApiPin): { left: number; top: number } => {
+export const screenPositionOf = (pin: ApiPin): { left: number; top: number } => {
   const element = findAnchorElement(pin);
   if (element) {
     const rect = element.getBoundingClientRect();

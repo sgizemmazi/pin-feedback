@@ -33,7 +33,22 @@ const callApi = async ({ path, method = 'GET', body }: ApiRequest): Promise<ApiR
   }
 };
 
-chrome.runtime.onMessage.addListener((message: ApiRequest, _sender, sendResponse) => {
+type CaptureRequest = { type: 'pf:capture' };
+
+/** Görünen sekmenin ekran görüntüsü. Kullanıcı eklenti simgesine tıkladığı için (activeTab) izin var. */
+const captureTab = async (windowId: number | undefined): Promise<string | null> => {
+  try {
+    return await chrome.tabs.captureVisibleTab(windowId ?? chrome.windows.WINDOW_ID_CURRENT, { format: 'jpeg', quality: 80 });
+  } catch {
+    return null; // izin yoksa yorum ekran görüntüsüz kaydedilir
+  }
+};
+
+chrome.runtime.onMessage.addListener((message: ApiRequest | CaptureRequest, sender, sendResponse) => {
+  if (message?.type === 'pf:capture') {
+    captureTab(sender.tab?.windowId).then(sendResponse);
+    return true;
+  }
   if (message?.type !== 'pf:api') return false;
   callApi(message).then(sendResponse);
   return true; // cevap asenkron gelecek

@@ -1,0 +1,202 @@
+@let current = pin();
+
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" class="tab" [class.is-active]="tab() === 'conversation'" [attr.aria-selected]="tab() === 'conversation'" (click)="tab.set('conversation')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+    Konuşma
+  </button>
+  <button type="button" role="tab" class="tab" [class.is-active]="tab() === 'details'" [attr.aria-selected]="tab() === 'details'" (click)="tab.set('details')">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></svg>
+    Detaylar
+    @if (detailCount()) {
+      <span class="tab-count">{{ detailCount() }}</span>
+    }
+  </button>
+</div>
+
+@if (tab() === 'conversation') {
+  <div class="body">
+    <ol class="messages">
+      @for (message of current.messages; track message.id) {
+        @let isAi = message.authorType === 'AI';
+        @let isTeam = !isAi && message.author?.role !== 'CLIENT';
+        <li class="message" [class.is-ai]="isAi" [class.is-team]="isTeam">
+          <span class="avatar" aria-hidden="true">
+            @if (isAi) {
+              <app-logo [size]="14" color="#FFFFFF" />
+            } @else {
+              {{ initialOf(message.author?.name) }}
+            }
+          </span>
+          <div class="message-main">
+            <div class="message-head">
+              <strong>{{ isAi ? 'Pin Feedback AI' : message.author?.name }}</strong>
+              @if (isTeam) {
+                <span class="role">Ekip</span>
+              }
+              <span class="muted">{{ timeAgo(message.createdAt) }}</span>
+            </div>
+            <p class="bubble">{{ message.body }}</p>
+          </div>
+        </li>
+      }
+      @if (isThinking()) {
+        <li class="thinking"><span class="dot" aria-hidden="true"></span>AI düşünüyor…</li>
+      }
+    </ol>
+
+    <div class="pills">
+      <code class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6" /><path d="m8 6-6 6 6 6" /></svg>
+        <span [title]="current.selector">{{ shortSelector(current.selector) }}</span>
+      </code>
+      <code class="pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /></svg>
+        {{ pagePath(current.pageUrl) }}
+      </code>
+    </div>
+
+    @if (latestProposal(); as proposal) {
+      <section class="diff" [attr.data-decision]="proposal.decision" aria-label="Son AI önerisi">
+        <header class="diff-head">
+          <code [title]="proposal.targetSelector">{{ shortSelector(proposal.targetSelector) }}</code>
+          <span class="decision">{{ decisionLabels[proposal.decision] }}</span>
+        </header>
+        @if (proposal.textChange; as text) {
+          <code class="diff-line removed">- “{{ text.from }}”</code>
+          <code class="diff-line">+ “{{ text.to }}”</code>
+        }
+        @for (change of changesOf(proposal.cssChanges); track change.property) {
+          <code class="diff-line">+ {{ change.property }}: {{ change.value }};</code>
+        }
+      </section>
+    }
+  </div>
+
+  <form class="reply" (ngSubmit)="sendReply()">
+    <label class="visually-hidden" for="reply">Müşteriye cevap</label>
+    <textarea
+      id="reply"
+      class="field"
+      name="reply"
+      rows="2"
+      placeholder="Müşteriye cevap yaz…"
+      [(ngModel)]="replyText"
+      (keydown.meta.enter)="sendReply()"
+      (keydown.control.enter)="sendReply()"
+    ></textarea>
+    @if (error(); as message) {
+      <p class="error-text" role="alert">{{ message }}</p>
+    }
+    <div class="reply-actions">
+      <span class="hint">⌘ + Enter</span>
+      <button class="btn btn-primary" type="submit" [disabled]="isBusy() || !replyText().trim()">Gönder</button>
+    </div>
+  </form>
+} @else {
+  <div class="body details">
+    <section class="actions">
+      <button class="btn" type="button" [disabled]="isBusy()" (click)="isTaskFormOpen.set(!isTaskFormOpen())">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M12 8v8M8 12h8" /></svg>
+        Task oluştur
+      </button>
+      @if (current.status === 'RESOLVED') {
+        <button class="btn" type="button" [disabled]="isBusy()" (click)="changeStatus('OPEN')">Yeniden aç</button>
+      } @else {
+        <button class="btn" type="button" [disabled]="isBusy()" (click)="changeStatus('RESOLVED')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+          Çözüldü
+        </button>
+      }
+    </section>
+
+    @if (error(); as message) {
+      <p class="error-text" role="alert">{{ message }}</p>
+    }
+
+    @if (isTaskFormOpen()) {
+      <form class="task-form" (ngSubmit)="createTask()">
+        <label>
+          <span class="label">Başlık</span>
+          <input class="field" name="taskTitle" required maxlength="200" [(ngModel)]="taskTitle" />
+        </label>
+        <label>
+          <span class="label">Açıklama (isteğe bağlı)</span>
+          <textarea class="field" name="taskDescription" rows="3" [(ngModel)]="taskDescription"></textarea>
+        </label>
+        <label>
+          <span class="label">Kime atansın?</span>
+          <select class="field" name="taskAssignee" [(ngModel)]="taskAssigneeId">
+            <option value="">Atanmadı</option>
+            @if (assignees.hasValue()) {
+              @for (person of assignees.value(); track person.id) {
+                <option [value]="person.id">{{ person.name }}</option>
+              }
+            }
+          </select>
+        </label>
+        <div class="form-actions">
+          <button class="btn" type="button" (click)="isTaskFormOpen.set(false)">Vazgeç</button>
+          <button class="btn btn-primary" type="submit" [disabled]="isBusy() || !taskTitle().trim()">Oluştur</button>
+        </div>
+      </form>
+    }
+
+    <section class="group">
+      <h3 class="label">Element</h3>
+      <dl class="facts">
+        <div><dt>Sayfa</dt><dd><a [href]="current.pageUrl" target="_blank" rel="noopener"><code>{{ pagePath(current.pageUrl) }}</code></a></dd></div>
+        <div><dt>Selector</dt><dd><code>{{ current.selector }}</code></dd></div>
+        @if (current.textSnippet) {
+          <div><dt>Yazısı</dt><dd>“{{ current.textSnippet }}”</dd></div>
+        }
+        <div><dt>Açan</dt><dd>{{ current.createdBy.name }} · {{ timeAgo(current.createdAt) }}</dd></div>
+      </dl>
+    </section>
+
+    @if (current.pullRequests.length) {
+      <section class="group">
+        <h3 class="label">Pull request</h3>
+        @for (pr of current.pullRequests; track pr.id) {
+          <a class="row link" [href]="pr.url" target="_blank" rel="noopener">
+            <span class="row-title">#{{ pr.number }} GitHub'da aç</span>
+            <span class="row-meta">{{ prLabels[pr.status] }}</span>
+          </a>
+        }
+      </section>
+    }
+
+    @if (current.tasks.length) {
+      <section class="group">
+        <h3 class="label">Tasklar</h3>
+        @for (task of current.tasks; track task.id) {
+          <div class="row">
+            <span class="row-title">{{ task.title }}</span>
+            <span class="row-meta">{{ task.assignee?.name ?? 'Atanmadı' }} · {{ taskStatus[task.status] }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (current.proposals.length) {
+      <section class="group">
+        <h3 class="label">AI önerileri</h3>
+        @for (proposal of current.proposals; track proposal.id; let index = $index) {
+          <div class="diff" [attr.data-decision]="proposal.decision">
+            <header class="diff-head">
+              <span>Öneri {{ index + 1 }} · <code [title]="proposal.targetSelector">{{ shortSelector(proposal.targetSelector) }}</code></span>
+              <span class="decision">{{ decisionLabels[proposal.decision] }}</span>
+            </header>
+            @if (proposal.textChange; as text) {
+              <code class="diff-line removed">- “{{ text.from }}”</code>
+              <code class="diff-line">+ “{{ text.to }}”</code>
+            }
+            @for (change of changesOf(proposal.cssChanges); track change.property) {
+              <code class="diff-line">+ {{ change.property }}: {{ change.value }};</code>
+            }
+          </div>
+        }
+      </section>
+    }
+  </div>
+}

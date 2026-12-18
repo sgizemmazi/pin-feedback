@@ -32,8 +32,16 @@ type ElementState = { hadStyleAttribute: boolean; saved: Map<string, SavedValue>
  */
 export const createPreview = () => {
   const states = new Map<HTMLElement, ElementState>();
+  /** Yazısı değiştirilen elementler ve orijinal yazıları */
+  const originalTexts = new Map<HTMLElement, string>();
+
+  const revertTexts = (): void => {
+    for (const [element, text] of originalTexts) element.textContent = text;
+    originalTexts.clear();
+  };
 
   const revert = (): void => {
+    revertTexts();
     for (const [element, { hadStyleAttribute, saved }] of states) {
       for (const [property, original] of saved) {
         if (original.value) element.style.setProperty(property, original.value, original.priority);
@@ -69,7 +77,13 @@ export const createPreview = () => {
     for (const element of targets) applyTo(element, declarations);
   };
 
-  const hasChanges = (): boolean => states.size > 0;
+  /** Elementin yazısını geçici olarak değiştirir. textContent kullanılır: HTML olarak yorumlanmaz. */
+  const applyText = (element: HTMLElement, text: string): void => {
+    if (!originalTexts.has(element)) originalTexts.set(element, element.textContent ?? '');
+    element.textContent = text;
+  };
 
-  return { apply, revert, hasChanges };
+  const hasChanges = (): boolean => states.size > 0 || originalTexts.size > 0;
+
+  return { apply, applyText, revert, hasChanges };
 };

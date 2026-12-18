@@ -33,8 +33,33 @@ const BIGGER = /büyü|büyük|bigger|larger/;
 const SMALLER = /küçül|küçük|smaller/;
 const ROUNDED = /köşe|yuvarlak|round/;
 
-const lastClientMessage = (input: AnalystInput) =>
-  [...input.conversation].reverse().find((message) => message.from === 'client')?.text.toLocaleLowerCase('tr') ?? '';
+/** Yazı değiştirme niyeti: "yazısı ... olsun", "metni ...", "... yazsın" */
+const TEXT_INTENT = /yazı|yazan|metin|metni|text|label|yazsın|adı|ismi/i;
+const QUOTED = /[“"'‘«]([^”"'’»]{1,120})[”"'’»]/;
+const TEXT_PATTERN = /(?:yazı(?:sı)?|metni?|text|label|adı|ismi)\s*(?:da|de)?\s*[:=]?\s+(.+?)\s+(?:olsun|yazsın|yapalım|yap)\b/i;
+const WRITES_PATTERN = /(.+?)\s+yazsın\b/i;
+
+const lastClientRaw = (input: AnalystInput) =>
+  [...input.conversation].reverse().find((message) => message.from === 'client')?.text ?? '';
+
+const lastClientMessage = (input: AnalystInput) => lastClientRaw(input).toLocaleLowerCase('tr');
+
+const isStyleWord = (candidate: string) => {
+  const lower = candidate.toLocaleLowerCase('tr');
+  return Object.keys(COLORS).some((word) => lower.includes(word)) || BIGGER.test(lower) || SMALLER.test(lower) || ROUNDED.test(lower);
+};
+
+/** Müşteri yazının değişmesini mi istiyor? İstiyorsa yeni yazı ne? */
+const findNewText = (raw: string): string | null => {
+  if (!TEXT_INTENT.test(raw)) return null;
+  // Tırnak içindeki yazı her zaman yeni yazıdır: "Kırmızı kampanya" bir renk isteği değildir.
+  const quoted = raw.match(QUOTED)?.[1]?.trim();
+  if (quoted) return quoted;
+  const candidate = raw.match(TEXT_PATTERN)?.[1] ?? raw.match(WRITES_PATTERN)?.[1];
+  const clean = candidate?.replace(/[.!?,;:]+$/, '').trim();
+  // Tırnaksız "yazısı kırmızı olsun" bir yazı değil, renk isteğidir.
+  return clean && !isStyleWord(clean) ? clean : null;
+};
 
 const computedFontSize = (input: AnalystInput): number => {
   const computed = (input.context as { computed?: Record<string, string> } | null)?.computed;
@@ -44,7 +69,7 @@ const computedFontSize = (input: AnalystInput): number => {
 const findColor = (text: string): [string, string] | undefined =>
   Object.entries(COLORS).find(([word]) => text.includes(word));
 
-const guessChanges = (input: AnalystInput, text: string): Record<string, string> | null => {
+const guessChanges = (input: AnalystInput, text: string): Record<string, string> => {
   const color = findColor(text);
   if (color) {
     const property = TEXT_WORDS.test(text) ? 'color' : 'background-color';
@@ -53,24 +78,41 @@ const guessChanges = (input: AnalystInput, text: string): Record<string, string>
   if (BIGGER.test(text)) return { 'font-size': `${Math.round(computedFontSize(input) * 1.25)}px` };
   if (SMALLER.test(text)) return { 'font-size': `${Math.round(computedFontSize(input) * 0.85)}px` };
   if (ROUNDED.test(text)) return { 'border-radius': '12px' };
-  return null;
+  return {};
+};
+
+const summarize = (changes: Record<string, string>, newText: string | null): string => {
+  const parts = Object.entries(changes).map(([property, value]) => `${property}: ${value}`);
+  if (newText) parts.unshift(`yazı: “${newText}”`);
+  return parts.join(', ');
 };
 
 export class FakeAnalyst implements AiAnalyst {
   readonly name = 'fake';
 
   async analyze(input: AnalystInput): Promise<AnalystDecision> {
+    const raw = lastClientRaw(input);
     const text = lastClientMessage(input);
-    const changes = guessChanges(input, text);
-    if (changes) {
-      const summary = Object.entries(changes)
-        .map(([property, value]) => `${property}: ${value}`)
-        .join(', ');
+    const newText = findNewText(raw);
+
+    if (newText && !input.element.textEditable) {
       return {
-        type: 'css_change',
+        type: 'task',
+        taskTitle: `Yazıyı “${newText}” olarak değiştir`,
+        reply: 'Bu elementin içinde başka parçalar da var, yazısını güvenle değiştiremiyorum. Ekibe ilettim.',
+      };
+    }
+
+    // Yeni yazının içindeki kelimeler (örn. "Kırmızı kampanya") renk isteği sanılmasın.
+    const styleSource = newText ? text.replace(newText.toLocaleLowerCase('tr'), '') : text;
+    const changes = guessChanges(input, styleSource);
+    if (newText || Object.keys(changes).length) {
+      return {
+        type: 'ui_change',
         targetSelector: input.element.selector,
         changes,
-        reply: `Önizlemeyi ekranında uyguladım (${summary}). Olmuş mu?`,
+        newText,
+        reply: `Önizlemeyi ekranında uyguladım (${summarize(changes, newText)}). Olmuş mu?`,
       };
     }
 
@@ -84,7 +126,7 @@ export class FakeAnalyst implements AiAnalyst {
     }
     return {
       type: 'question',
-      reply: 'Tam olarak neyi değiştirmemi istersin? Örneğin rengi, yazı boyutunu ya da köşeleri.',
+      reply: 'Tam olarak neyi değiştirmemi istersin? Örneğin rengi, yazı boyutunu ya da butonun yazısını.',
     };
   }
 }

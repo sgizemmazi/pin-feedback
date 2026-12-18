@@ -40,6 +40,18 @@ export const ALLOWED_PROPERTIES = new Set([
 const MAX_VALUE_LENGTH = 100;
 const FORBIDDEN_VALUE = /url\(|expression|javascript:|@import|[<>{};\\]/i;
 
+const MAX_TEXT_LENGTH = 120;
+
+/**
+ * Yeni yazıyı süzer: tek satır, kısa, HTML yok.
+ * Sayfaya her zaman textContent ile yazılır; yine de etiket karakterleri baştan atılır.
+ */
+export const sanitizeText = (text: unknown): string | null => {
+  if (typeof text !== 'string') return null;
+  const clean = text.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+  return clean && clean.length <= MAX_TEXT_LENGTH ? clean : null;
+};
+
 export const sanitizeChanges = (changes: Record<string, unknown>): Record<string, string> => {
   const safe: Record<string, string> = {};
   for (const [rawProperty, rawValue] of Object.entries(changes)) {

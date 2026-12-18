@@ -39,6 +39,12 @@ export class PinsController {
     return this.pins.findOne(user, pinId);
   }
 
+  /** GET /pins/:pinId/screenshot → { dataUrl, meta } (yoksa dataUrl null) */
+  @Get('pins/:pinId/screenshot')
+  screenshot(@CurrentUser() user: AuthUser, @Param('pinId') pinId: string) {
+    return this.pins.findScreenshot(user, pinId);
+  }
+
   /** POST /proposals/:proposalId/decision → "olmuş" / "olmamış" */
   @Post('proposals/:proposalId/decision')
   decide(@CurrentUser() user: AuthUser, @Param('proposalId') proposalId: string, @Body() body: DecideProposalDto) {

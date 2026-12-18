@@ -1,0 +1,33 @@
+<div class="toolbar">
+  <span class="chip">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+    {{ viewportLabel() ?? 'Boyut bilinmiyor' }}
+  </span>
+  <code class="path">{{ pagePath() }}</code>
+  <span class="spacer"></span>
+  <a class="open" [href]="pin().pageUrl" target="_blank" rel="noopener">
+    Sayfayı aç
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+  </a>
+</div>
+
+<div class="stage">
+  @if (screenshot.isLoading()) {
+    <div class="empty"><span class="spinner" aria-hidden="true"></span>Ekran görüntüsü yükleniyor…</div>
+  } @else if (image(); as current) {
+    <div class="shot">
+      <img [src]="current.src" alt="Yorumun yapıldığı andaki sayfa görüntüsü" />
+      @if (box(); as rect) {
+        <div class="box" [style.left]="rect.left" [style.top]="rect.top" [style.width]="rect.width" [style.height]="rect.height">
+          <code class="box-label" [class.below]="rect.labelBelow" [title]="pin().selector">{{ shortSelector() }}</code>
+          <span class="marker" [attr.data-tone]="status[pin().status].tone">{{ pin().number }}</span>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="empty">
+      <strong>Bu yorum için ekran görüntüsü yok</strong>
+      <span>Eklentinin eski sürümüyle bırakılmış olabilir.</span>
+    </div>
+  }
+</div>

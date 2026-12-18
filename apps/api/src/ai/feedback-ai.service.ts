@@ -3,7 +3,7 @@ import { PullRequestsService } from '../github/pull-requests.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PIN_SELECT } from '../pins/pin-select.js';
 import { AI_ANALYST, type AiAnalyst, type AnalystDecision, type AnalystInput } from './analyst.types.js';
-import { sanitizeChanges } from './css-safety.js';
+import { sanitizeChanges, sanitizeText } from './css-safety.js';
 
 /** Madde 10: müşteri iki kez "olmamış" derse konu developer'a gider. */
 export const MAX_REJECTIONS = 2;
@@ -13,6 +13,13 @@ const MESSAGES = {
   rejected: 'Anladım. Neyi farklı yapmamı istersin?',
   tooManyRejections: 'İstediğin sonuca ulaşamadım. Konuyu ekibe ilettim, bir developer inceleyecek.',
   failed: 'Bu isteği şu an işleyemedim. Ekip yorumunu görecek.',
+};
+
+/** Eklentinin gönderdiği bağlamdan elementin yazısı. Yazı sadece içinde başka element yoksa değiştirilebilir. */
+const elementTextOf = (context: unknown): { text: string | null; textEditable: boolean } => {
+  const value = context as { text?: unknown; textEditable?: unknown } | null;
+  const text = typeof value?.text === 'string' && value.text.trim() ? value.text.trim() : null;
+  return { text, textEditable: Boolean(text) && value?.textEditable === true };
 };
 
 type PinForAi = NonNullable<Awaited<ReturnType<FeedbackAiService['loadPin']>>>;
@@ -77,28 +84,42 @@ export class FeedbackAiService {
         from: message.authorType === 'AI' ? 'ai' : message.author?.role === 'CLIENT' ? 'client' : 'team',
         text: message.body,
       })),
-      element: { selector: pin.selector, textSnippet: pin.textSnippet, pageUrl: pin.pageUrl },
+      element: {
+        selector: pin.selector,
+        textSnippet: pin.textSnippet,
+        pageUrl: pin.pageUrl,
+        ...elementTextOf(pin.elementContext),
+      },
       context: pin.elementContext,
       previousProposals: pin.proposals.map((proposal) => ({
         targetSelector: proposal.targetSelector,
         changes: proposal.cssChanges as Record<string, string>,
+        textChange: proposal.textChange as { from: string; to: string } | null,
         decision: proposal.decision,
       })),
     };
   }
 
   private async apply(pin: PinForAi, decision: AnalystDecision): Promise<void> {
-    if (decision.type === 'css_change') {
+    if (decision.type === 'ui_change') {
       const changes = sanitizeChanges(decision.changes);
+      const { text, textEditable } = elementTextOf(pin.elementContext);
+      const newText = textEditable && text ? sanitizeText(decision.newText) : null;
+      const textChange = newText && newText !== text ? { from: text!, to: newText } : null;
       // Güvenli bir değişiklik kalmadıysa AI'ın yapamayacağı bir iştir.
-      if (!Object.keys(changes).length) {
+      if (!Object.keys(changes).length && !textChange) {
         return this.createTask(pin, pin.messages[0]?.body.slice(0, 120) ?? 'Müşteri isteği', MESSAGES.failed);
       }
       await this.prisma.$transaction([
         // Yeni öneri gelince cevapsız kalan eski öneri "olmamış" sayılır.
         this.prisma.proposal.updateMany({ where: { pinId: pin.id, decision: 'PENDING' }, data: { decision: 'REJECTED' } }),
         this.prisma.proposal.create({
-          data: { pinId: pin.id, cssChanges: changes, targetSelector: decision.targetSelector },
+          data: {
+            pinId: pin.id,
+            cssChanges: changes,
+            targetSelector: decision.targetSelector,
+            textChange: textChange ?? undefined,
+          },
         }),
         this.prisma.message.create({ data: { pinId: pin.id, authorType: 'AI', body: decision.reply } }),
         this.prisma.pin.update({ where: { id: pin.id }, data: { status: 'PREVIEW_READY' } }),

@@ -127,6 +127,10 @@ model Pin {
   positionY   Float
   // Eklentinin gördüğü CSS bilgisi: hangi kurallar, hangi dosyadan. AI bununla karar verir.
   elementContext Json?
+  // Yorum yazıldığı andaki ekran görüntüsü (JPEG data URL) ve elementin o andaki konumu.
+  // İlk sürümde veritabanında; büyüyünce bir dosya deposuna (S3 vb.) taşınmalı.
+  screenshot     String?
+  screenshotMeta Json?
   status      PinStatus @default(OPEN)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -162,6 +166,7 @@ model Proposal {
   id            String           @id @default(cuid())
   cssChanges    Json             // örn: { "background-color": "#e11d48" }
   targetSelector String @default("") // değişiklik nereye: sadece bu element mi, aynı class'taki hepsi mi
+  textChange     Json?             // yazı değişikliği: { "from": "İncele", "to": "Satın al" }
   screenshotUrl String?          // önizlemenin ekran görüntüsü
   decision      ProposalDecision @default(PENDING)
   createdAt     DateTime         @default(now())

@@ -124,24 +124,38 @@ export const renderInspection = (inspection: ElementInspection, handlers: Previe
 // ---------- Yorum yazma ve konuşma ----------
 
 /** Gönder butonu; işlem sürerken kilitlenir, hata olursa mesajı gösterir. */
-const renderSendForm = (placeholder: string, submitLabel: string, onSubmit: (text: string) => Promise<string | null>) => {
-  const input = h('textarea', { placeholder, 'aria-label': placeholder });
-  const button = h('button', { class: 'primary', type: 'submit' }, submitLabel);
-  const error = h('div', { class: 'error' });
-  const form = h('form', { class: 'send-form' }, input, h('div', { class: 'actions' }, button), error);
+/**
+ * Mesaj kutusu: Enter gönderir, Shift + Enter yeni satır açar.
+ * Gönderim sürerken kutu kilitlenir; hata olursa yazı silinmez, mesaj altta görünür.
+ */
+const renderSendForm = (placeholder: string, onSubmit: (text: string) => Promise<string | null>) => {
+  const input = h('textarea', { placeholder, 'aria-label': placeholder, rows: '2' });
+  const hint = h('div', { class: 'send-hint' }, h('kbd', {}, 'Enter'), ' gönder · ', h('kbd', {}, 'Shift + Enter'), ' yeni satır');
+  const error = h('div', { class: 'error', role: 'alert' });
+  const form = h('form', { class: 'send-form' }, input, hint, error);
+  let isSending = false;
 
   input.addEventListener('keydown', (event) => {
     event.stopPropagation();
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) form.requestSubmit();
+    // isComposing: klavye henüz bir harfi birleştiriyorsa (örn. Japonca) Enter göndermesin.
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
-    button.disabled = true;
+    if (!text || isSending) return;
+    isSending = true;
+    input.readOnly = true;
+    form.classList.add('is-sending');
     error.textContent = (await onSubmit(text)) ?? '';
-    button.disabled = false;
+    isSending = false;
+    input.readOnly = false;
+    form.classList.remove('is-sending');
     if (!error.textContent) input.value = '';
+    input.focus();
   });
   queueMicrotask(() => input.focus());
   return form;
@@ -152,14 +166,14 @@ export const renderComposer = (onSubmit: (text: string) => Promise<string | null
     'section',
     {},
     h('h3', {}, 'Yorumun'),
-    renderSendForm('Örn: Bu butonun rengi kırmızı olsun.', 'Gönder', onSubmit),
+    renderSendForm('Örn: Bu butonun rengi kırmızı olsun.', onSubmit),
   );
 
 const formatTime = (iso: string): string =>
   new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const renderMessage = (message: ApiMessage): HTMLElement => {
-  const author = message.authorType === 'AI' ? 'Patchwork AI' : (message.author?.name ?? 'Bilinmeyen');
+  const author = message.authorType === 'AI' ? 'Pin Feedback AI' : (message.author?.name ?? 'Bilinmeyen');
   return h(
     'div',
     { class: message.authorType === 'AI' ? 'message is-ai' : 'message' },
@@ -193,12 +207,22 @@ const renderProposal = (pin: ApiPin, proposal: ApiProposal, onDecide: ThreadHand
   approve.addEventListener('click', () => void decide('APPROVED'));
   reject.addEventListener('click', () => void decide('REJECTED'));
 
-  const appliesToMany = proposal.targetSelector !== pin.selector;
+  const hasCss = Object.keys(proposal.cssChanges).length > 0;
+  const appliesToMany = hasCss && proposal.targetSelector !== pin.selector;
   return h(
     'div',
     { class: 'proposal' },
     h('div', { class: 'proposal-title' }, 'Önizleme şu an ekranında'),
-    h('div', { class: 'proposal-changes' }, ...renderDeclarations(proposal.cssChanges)),
+    proposal.textChange
+      ? h(
+          'div',
+          { class: 'text-change' },
+          h('span', { class: 'text-from' }, `“${proposal.textChange.from}”`),
+          h('span', { class: 'text-arrow', 'aria-hidden': 'true' }, '→'),
+          h('span', { class: 'text-to' }, `“${proposal.textChange.to}”`),
+        )
+      : null,
+    hasCss ? h('div', { class: 'proposal-changes' }, ...renderDeclarations(proposal.cssChanges)) : null,
     appliesToMany
       ? h('div', { class: 'muted', style: 'margin-bottom:10px;font-size:12px' }, `Aynı türdeki bütün elementlere uygulanır: ${proposal.targetSelector}`)
       : null,
@@ -216,9 +240,9 @@ export const renderThread = (pin: ApiPin, handlers: ThreadHandlers): HTMLElement
       {},
       h('div', { class: 'status-row' }, h('span', { class: 'status', 'data-status': pin.status }, STATUS_LABELS[pin.status])),
       h('div', { class: 'messages' }, ...pin.messages.map(renderMessage)),
-      isThinking ? h('div', { class: 'thinking' }, h('span', { class: 'thinking-dot' }), 'Patchwork AI düşünüyor…') : null,
+      isThinking ? h('div', { class: 'thinking' }, h('span', { class: 'thinking-dot' }), 'Pin Feedback AI düşünüyor…') : null,
       proposal ? renderProposal(pin, proposal, handlers.onDecide) : null,
     ),
-    isThinking ? null : h('section', {}, renderSendForm('Cevap yaz…', 'Gönder', handlers.onReply)),
+    isThinking ? null : h('section', {}, renderSendForm('Cevap yaz…', handlers.onReply)),
   ].filter((node): node is HTMLElement => node !== null);
 };

@@ -1,4 +1,33 @@
-import { IsNumber, IsObject, IsOptional, IsString, IsUrl, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+
+/** Yorum anındaki ekran görüntüsü. */
+export class ScreenshotDto {
+  /** Sadece JPEG kabul edilir; yaklaşık 3 MB üst sınır. */
+  @IsString()
+  @Matches(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, { message: 'Ekran görüntüsü JPEG olmalı.' })
+  @MaxLength(4_000_000)
+  dataUrl: string;
+
+  /** Elementin kutusu ve görünen alanın boyutu, CSS piksel olarak. */
+  @IsObject()
+  meta: {
+    rect: { x: number; y: number; width: number; height: number };
+    viewport: { width: number; height: number };
+  };
+}
 
 export class CreatePinDto {
   @IsUrl({ require_tld: false }, { message: 'Sayfa adresi geçersiz.' })
@@ -27,6 +56,11 @@ export class CreatePinDto {
   @IsOptional()
   @IsObject()
   elementContext?: Record<string, unknown>;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScreenshotDto)
+  screenshot?: ScreenshotDto;
 
   /** Balondaki ilk mesaj */
   @IsString()

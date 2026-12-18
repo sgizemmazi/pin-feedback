@@ -18,6 +18,16 @@ export class PinsService {
     private readonly ai: FeedbackAiService,
   ) {}
 
+  /** Ekran görüntüsü listede gönderilmez (büyük); dashboard ihtiyaç duyunca bunu ister. */
+  async findScreenshot(user: AuthUser, pinId: string) {
+    await this.findAccessiblePin(user, pinId);
+    const pin = await this.prisma.pin.findUniqueOrThrow({
+      where: { id: pinId },
+      select: { screenshot: true, screenshotMeta: true },
+    });
+    return { dataUrl: pin.screenshot, meta: pin.screenshotMeta };
+  }
+
   /** Tek balon. Eklenti AI'ın işi bitti mi diye bunu tekrar tekrar sorar. */
   async findOne(user: AuthUser, pinId: string) {
     await this.findAccessiblePin(user, pinId);
@@ -60,6 +70,8 @@ export class PinsService {
           positionX: input.positionX,
           positionY: input.positionY,
           elementContext: input.elementContext as Prisma.InputJsonValue | undefined,
+          screenshot: input.screenshot?.dataUrl,
+          screenshotMeta: input.screenshot?.meta as Prisma.InputJsonValue | undefined,
           status: 'AI_WORKING', // AI hemen işe başlıyor
           projectId,
           createdById: user.id,

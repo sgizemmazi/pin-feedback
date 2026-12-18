@@ -98,6 +98,8 @@ export interface ApiProposal {
   id: string;
   cssChanges: Record<string, string>;
   targetSelector: string;
+  /** Yazı değişikliği; her zaman sadece tıklanan elemente uygulanır. */
+  textChange: { from: string; to: string } | null;
   decision: ProposalDecision;
   createdAt: string;
 }
@@ -121,3 +123,12 @@ export interface ApiAssignee {
 export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number; message: string };
+
+/** Yorum anındaki ekran görüntüsü. Eski yorumlarda yoktur. */
+export interface ApiScreenshot {
+  dataUrl: string | null;
+  meta: {
+    rect: { x: number; y: number; width: number; height: number };
+    viewport: { width: number; height: number };
+  } | null;
+}

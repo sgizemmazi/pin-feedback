@@ -5,12 +5,17 @@ export type AnalystInput = {
     selector: string;
     textSnippet: string | null;
     pageUrl: string;
+    /** Elementin kendi yazısı; sadece içinde başka element yoksa (örn. buton, link) dolu. */
+    text: string | null;
+    /** Yazısı güvenle değiştirilebilir mi? */
+    textEditable: boolean;
   };
   /** Eklentinin topladığı CSS bilgisi (hangi kurallar, hangi dosya, kaç element). */
   context: unknown;
   previousProposals: {
     targetSelector: string;
     changes: Record<string, string>;
+    textChange: { from: string; to: string } | null;
     decision: 'PENDING' | 'APPROVED' | 'REJECTED';
   }[];
 };
@@ -18,10 +23,13 @@ export type AnalystInput = {
 /** AI'ın verebileceği üç karar. */
 export type AnalystDecision =
   | {
-      type: 'css_change';
-      /** Sadece bu element için pin selector'ı, aynı türdeki hepsi için kuralın selector'ı. */
+      /** Basit arayüz değişikliği: CSS, yazı ya da ikisi birden. */
+      type: 'ui_change';
+      /** CSS için: sadece bu element için pin selector'ı, aynı türdeki hepsi için kuralın selector'ı. */
       targetSelector: string;
       changes: Record<string, string>;
+      /** Elementin yeni yazısı. Yazı değişmiyorsa null. */
+      newText: string | null;
       reply: string;
     }
   | { type: 'question'; reply: string }

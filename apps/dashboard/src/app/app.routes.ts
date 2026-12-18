@@ -6,14 +6,14 @@ import { NoProject } from './features/shell/no-project';
 import { Shell } from './features/shell/shell';
 
 export const routes: Routes = [
-  { path: 'login', component: LoginPage, canActivate: [guestGuard], title: 'Giriş · Patchwork' },
+  { path: 'login', component: LoginPage, canActivate: [guestGuard], title: 'Giriş · Pin Feedback' },
   {
     path: '',
     component: Shell,
     canActivate: [authGuard],
     children: [
-      { path: '', component: NoProject, title: 'Patchwork' },
-      { path: 'projects/:projectId', component: FeedbackPage, title: 'Yorumlar · Patchwork' },
+      { path: '', component: NoProject, title: 'Pin Feedback' },
+      { path: 'projects/:projectId', component: FeedbackPage, title: 'Yorumlar · Pin Feedback' },
     ],
   },
   { path: '**', redirectTo: '' },

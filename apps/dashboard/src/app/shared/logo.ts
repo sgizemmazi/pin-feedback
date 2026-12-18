@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-/** Patchwork işareti: üç dolu kare ve dikişli bir yama. */
+/** Pin Feedback işareti: üç dolu kare ve dikişli bir yama. */
 @Component({
   selector: 'app-logo',
   template: `
