@@ -4,138 +4,176 @@
     <meta charset="utf-8" />
     <style>
       :root {
-        --bg: #f6f5f1;
+        --paper: #f6f5f1;
         --surface: #ffffff;
+        --sketch: #e7e5df;
         --line: #dde1e4;
         --text: #1c2228;
         --muted: #5b636b;
-        --terra-text: #96462c;
         --green: #4f725d;
         --green-dark: #3f5b4a;
         --green-text: #3b5a47;
         --green-tint: #e4ece6;
-        --radius: 8px;
+        --terra: #b65a3c;
+        --terra-text: #96462c;
+        --steel: #58728a;
+        --graphite: #687078;
+        --mono: ui-monospace, 'SF Mono', Menlo, monospace;
       }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       body {
         width: 320px;
         margin: 0;
         font: 13px/1.45 system-ui, -apple-system, sans-serif;
         color: var(--text);
-        background: var(--bg);
-      }
-      header {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: 5px;
-        padding: 18px 20px 20px;
-        background:
-          radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.14) 1px, transparent 0) 0 0 / 14px 14px,
-          linear-gradient(135deg, #577d67, #3b5a47);
-        color: #fff;
-      }
-      .brand-row { display: flex; align-items: center; gap: 9px; }
-      .brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
-      .brand-tagline { margin-left: 29px; font-size: 11.5px; color: rgb(255 255 255 / 0.78); }
-
-      main { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
-      [hidden] { display: none !important; }
-
-      .form-card {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        padding: 16px;
         background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: 0 1px 2px rgb(28 34 40 / 0.05), 0 8px 20px rgb(28 34 40 / 0.06);
       }
 
-      label { display: flex; flex-direction: column; gap: 6px; }
-      .field-label {
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--muted);
+      /* ---------- Pin: üç köşesi yuvarlak, sol alt köşesi sivri. Hem pin hem konuşma balonu. ---------- */
+      .pin {
+        display: inline-grid;
+        place-items: center;
+        flex-shrink: 0;
+        border-radius: 50% 50% 50% 0;
+        color: #fff;
+        font-weight: 700;
+        background: var(--terra);
+        box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / 0.18);
       }
+      .pin.sm { width: 22px; height: 22px; font-size: 11px; }
+      .pin.md { width: 28px; height: 28px; font-size: 12px; }
+      .pin.lg { width: 52px; height: 52px; }
+      .pin[data-tone='green'] { background: var(--green); }
+      .pin[data-tone='steel'] { background: var(--steel); }
+      .pin[data-tone='graphite'] { background: var(--graphite); }
+      .pin[data-tone='ghost'] { background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1.5px var(--line); }
+
+      /* ---------- Üstteki sayfa çizimi ---------- */
+      .stage {
+        position: relative;
+        height: 128px;
+        overflow: hidden;
+        background: var(--paper);
+        border-bottom: 1px solid #ecebe6;
+      }
+      .sketch { position: absolute; border-radius: 4px; background: var(--sketch); }
+      .stage .pin { position: absolute; animation: drop 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+      .stage .hero { left: 50%; top: 34px; margin-left: -26px; }
+      .domain {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 8px;
+        padding: 0 16px;
+        overflow: hidden;
+        font: 11px var(--mono);
+        color: var(--muted);
+        text-align: center;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      @keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(0.85); } }
+      @media (prefers-reduced-motion: reduce) { .stage .pin { animation: none; } }
+
+      /* ---------- İçerik ---------- */
+      main { display: flex; flex-direction: column; gap: 11px; padding: 16px; }
+      h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; text-align: center; }
+      .lead { margin: -6px 0 2px; color: var(--muted); text-align: center; }
+
+      form { display: flex; flex-direction: column; gap: 10px; }
       input {
-        height: 36px;
-        padding: 0 10px;
+        height: 38px;
+        padding: 0 11px;
         font: inherit;
         color: inherit;
         border: 1px solid var(--line);
-        border-radius: var(--radius);
+        border-radius: 10px;
         background: var(--surface);
-        transition: outline-color 120ms ease;
       }
-      input:focus { outline: 2px solid var(--green); outline-offset: -1px; }
+      input:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-tint); }
+
       button {
         height: 40px;
         font: inherit;
         font-weight: 600;
-        border-radius: var(--radius);
+        border-radius: 10px;
         cursor: pointer;
-        transition: background 120ms ease, border-color 120ms ease;
+        transition: background 120ms ease, transform 120ms ease;
       }
+      button:active:not(:disabled) { transform: scale(0.98); }
+      button:disabled { opacity: 0.45; cursor: default; }
       .primary { color: #fff; background: var(--green); border: 0; }
       .primary:hover:not(:disabled) { background: var(--green-dark); }
-      .primary:disabled { opacity: 0.5; cursor: default; }
-      .secondary { color: var(--text); background: var(--surface); border: 1px solid var(--line); }
-      .secondary:hover { background: var(--bg); border-color: #c4cad0; }
-      .card {
-        padding: 12px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: var(--surface);
+
+      .drop-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        height: 44px;
+        color: #fff;
+        font-size: 14px;
+        background: var(--text);
+        border: 0;
+        border-radius: 22px 22px 22px 6px;
       }
-      .label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-      .muted { color: var(--muted); }
-      .error { color: var(--terra-text); font-size: 12px; min-height: 1em; }
-      .footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+      .drop-button:hover:not(:disabled) { background: #000; }
+      .drop-button.is-active { color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+      .drop-button.is-active:hover { background: var(--paper); }
+      .drop-button .pin { box-shadow: none; }
+
+      .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; min-height: 22px; color: var(--muted); }
+      .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+      .legend-item b { color: var(--text); font-weight: 600; }
+
+      .help { color: var(--muted); font-size: 12px; text-align: center; }
+      .error { color: var(--terra-text); font-size: 12px; text-align: center; }
+      .error:empty { display: none; }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 10px;
+        border-top: 1px solid #efeee9;
+        font-size: 12px;
+        color: var(--muted);
+      }
       .link { height: auto; padding: 0; font-weight: 500; color: var(--green-text); background: none; border: 0; }
       .link:hover { text-decoration: underline; }
     </style>
   </head>
   <body>
-    <header>
-      <div class="brand-row">
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="2" y="2" width="9" height="9" rx="1.5" fill="#fff" />
-          <rect x="13" y="2" width="9" height="9" rx="1.5" fill="#fff" opacity="0.6" />
-          <rect x="2" y="13" width="9" height="9" rx="1.5" fill="#fff" opacity="0.6" />
-          <rect x="13.75" y="13.75" width="7.5" height="7.5" rx="1.25" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 1.6" opacity="0.85" />
-        </svg>
-        <span class="brand-name">Pin Feedback</span>
-      </div>
-      <span class="brand-tagline">Sitedeki elementlere yorum bırak</span>
-    </header>
+    <div class="stage" aria-hidden="true">
+      <div class="sketch" style="left: 20px; top: 18px; width: 90px; height: 8px"></div>
+      <div class="sketch" style="left: 20px; top: 34px; width: 150px; height: 14px"></div>
+      <div class="sketch" style="left: 20px; top: 56px; width: 120px; height: 8px"></div>
+      <div class="sketch" style="left: 200px; top: 18px; width: 100px; height: 62px"></div>
+      <div class="sketch" style="left: 20px; top: 84px; width: 56px; height: 16px; border-radius: 8px"></div>
+      <div id="stage-pins"></div>
+      <div id="domain" class="domain"></div>
+    </div>
 
     <main id="login-view" hidden>
-      <form id="login-form" class="form-card">
-        <label>
-          <span class="field-label">E-posta</span>
-          <input id="email" type="email" autocomplete="username" required />
-        </label>
-        <label>
-          <span class="field-label">Şifre</span>
-          <input id="password" type="password" autocomplete="current-password" required minlength="8" />
-        </label>
+      <h1>Pin Feedback</h1>
+      <p class="lead">Sitede bir yere pin bırak, ne değişsin yaz.</p>
+      <form id="login-form">
+        <input id="email" type="email" placeholder="E-posta" aria-label="E-posta" autocomplete="username" required />
+        <input id="password" type="password" placeholder="Şifre" aria-label="Şifre" autocomplete="current-password" required minlength="8" />
         <button class="primary" type="submit">Giriş yap</button>
-        <div id="login-error" class="error"></div>
       </form>
+      <div id="login-error" class="error" role="alert"></div>
+      <div class="help">Hesabını ajansın oluşturur.</div>
     </main>
 
     <main id="main-view" hidden>
-      <div class="card">
-        <div class="label">Bu sayfa</div>
-        <div id="project-name" style="margin-top: 4px; font-weight: 600"></div>
-        <div id="project-hint" class="muted"></div>
-      </div>
-      <button id="toggle" class="primary" type="button">Yorum modunu aç</button>
-      <div id="toggle-error" class="error"></div>
+      <div id="legend" class="legend"></div>
+      <button id="toggle" class="drop-button" type="button">
+        <span class="pin sm" data-tone="green">+</span>
+        <span id="toggle-label">Pin bırak</span>
+      </button>
+      <div id="toggle-error" class="error" role="alert"></div>
       <div class="footer">
         <span id="user-name"></span>
         <button id="logout" class="link" type="button">Çıkış yap</button>
