@@ -1,0 +1,70 @@
+<section class="page" aria-labelledby="my-tasks-title">
+  <header class="page-header">
+    <div>
+      <h1 id="my-tasks-title">Bana atanan işler</h1>
+      <p class="muted">{{ openCount() }} açık iş · {{ doneCount() }} biten</p>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" [checked]="showDone()" (change)="showDone.set(!showDone())" />
+      Bitenleri göster
+    </label>
+  </header>
+
+  @if (error(); as message) {
+    <p class="error-text" role="alert">{{ message }}</p>
+  }
+
+  @if (tasks.isLoading() && !tasks.hasValue()) {
+    <p class="muted note">Yükleniyor…</p>
+  } @else if (tasks.error()) {
+    <p class="error-text note">İşler yüklenemedi.</p>
+  } @else if (!openCount() && !showDone()) {
+    <div class="empty">
+      <strong>Sana atanmış açık iş yok</strong>
+      <span class="muted">Bir yorumdan task açılıp sana atanınca burada görünür.</span>
+    </div>
+  } @else {
+    @for (group of groups(); track group.status) {
+      @if (group.tasks.length) {
+        <section class="group" [attr.aria-label]="group.label">
+          <h2 class="label">{{ group.label }} <span class="count">{{ group.tasks.length }}</span></h2>
+          <ul class="list">
+            @for (task of group.tasks; track task.id) {
+              <li class="task" [class.is-done]="task.status === 'DONE'">
+                <div class="task-main">
+                  <span class="task-title">{{ task.title }}</span>
+                  @if (task.description) {
+                    <span class="task-description">{{ task.description }}</span>
+                  }
+                  <span class="task-meta">
+                    <span>{{ task.project.name }}</span>
+                    @if (task.pin; as pin) {
+                      · <a [routerLink]="['/projects', task.project.id]" [queryParams]="{ pin: pin.id }">Pin #{{ pin.number }}</a>
+                    }
+                    @if (task.jiraKey) {
+                      · <code>{{ task.jiraKey }}</code>
+                    }
+                    · {{ timeAgo(task.createdAt) }}
+                  </span>
+                </div>
+                <label class="visually-hidden" [attr.for]="'status-' + task.id">Durum</label>
+                <select
+                  class="field status"
+                  [id]="'status-' + task.id"
+                  [attr.data-status]="task.status"
+                  [value]="task.status"
+                  [disabled]="busyId() === task.id"
+                  (change)="changeStatus(task, statusOf($event))"
+                >
+                  @for (option of statuses; track option.value) {
+                    <option [value]="option.value" [selected]="option.value === task.status">{{ option.label }}</option>
+                  }
+                </select>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+  }
+</section>

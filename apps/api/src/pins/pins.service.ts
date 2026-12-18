@@ -3,6 +3,7 @@ import { FeedbackAiService } from '../ai/feedback-ai.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { JiraService } from '../jira/jira.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import type { CreatePinDto } from './dto/create-pin.dto.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
@@ -16,6 +17,7 @@ export class PinsService {
     private readonly prisma: PrismaService,
     private readonly projects: ProjectsService,
     private readonly ai: FeedbackAiService,
+    private readonly jira: JiraService,
   ) {}
 
   /** Ekran görüntüsü listede gönderilmez (büyük); dashboard ihtiyaç duyunca bunu ister. */
@@ -140,8 +142,8 @@ export class PinsService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      await tx.task.create({
+    const { task, updated } = await this.prisma.$transaction(async (tx) => {
+      const task = await tx.task.create({
         data: {
           title: input.title,
           description: input.description,
@@ -150,7 +152,10 @@ export class PinsService {
           assigneeId: input.assigneeId,
         },
       });
-      return tx.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' }, select: PIN_SELECT });
+      const updated = await tx.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' }, select: PIN_SELECT });
+      return { task, updated };
     });
+    this.jira.exportInBackground(task.id);
+    return updated;
   }
 }

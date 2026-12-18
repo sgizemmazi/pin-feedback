@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { JiraService } from '../jira/jira.service.js';
 import { isApplied, patchCss, toCssComment } from './css-patcher.js';
 import { planEdit } from './edit-plan.js';
 import { GithubService, parseRepo, type RepoRef } from './github.service.js';
@@ -48,6 +49,7 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly github: GithubService,
+    private readonly jira: JiraService,
   ) {}
 
   onModuleInit(): void {
@@ -137,7 +139,7 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
         Object.keys(changes).length ? cssBlock(proposal.targetSelector, changes) : '',
         textChange ? `Yazı: “${textChange.from}” → “${textChange.to}”` : '',
       ].filter(Boolean).join('\n\n');
-      await this.prisma.$transaction([
+      const [task] = await this.prisma.$transaction([
         this.prisma.task.create({
           data: {
             title: `PR açılamadı: ${request.slice(0, 100)}`,
@@ -149,6 +151,7 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
         this.prisma.message.create({ data: { pinId: pin.id, authorType: 'AI', body: MESSAGES.failed } }),
         this.prisma.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' } }),
       ]);
+      this.jira.exportInBackground(task.id);
     }
   }
 
@@ -252,7 +255,7 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
       ]);
       return;
     }
-    await this.prisma.$transaction([
+    const [, task] = await this.prisma.$transaction([
       this.prisma.pullRequest.update({ where: { id: pullRequest.id }, data: { status: 'CLOSED' } }),
       this.prisma.task.create({
         data: { title: `PR #${pullRequest.number} birleştirilmeden kapatıldı`, projectId: pullRequest.pin.projectId, pinId: pullRequest.pinId },
@@ -260,6 +263,7 @@ export class PullRequestsService implements OnModuleInit, OnModuleDestroy {
       this.prisma.message.create({ data: { pinId: pullRequest.pinId, authorType: 'AI', body: MESSAGES.closed } }),
       this.prisma.pin.update({ where: { id: pullRequest.pinId }, data: { status: 'TASK_CREATED' } }),
     ]);
+    this.jira.exportInBackground(task.id);
   }
 
   /** Birleşen değişiklik canlı sitenin CSS dosyasında görünüyor mu? */

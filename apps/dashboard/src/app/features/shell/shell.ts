@@ -18,6 +18,8 @@ export class Shell {
 
   protected readonly projects = inject(ProjectsStore).projects;
 
+  protected readonly isAdmin = computed(() => this.auth.user()?.role === 'ADMIN');
+
   protected readonly roleLabel = computed(() => {
     const role = this.auth.user()?.role;
     return role ? ROLE_LABELS[role] : '';

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PullRequestsService } from '../github/pull-requests.service.js';
+import { JiraService } from '../jira/jira.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PIN_SELECT } from '../pins/pin-select.js';
 import { AI_ANALYST, type AiAnalyst, type AnalystDecision, type AnalystInput } from './analyst.types.js';
@@ -38,6 +39,7 @@ export class FeedbackAiService {
     private readonly prisma: PrismaService,
     @Inject(AI_ANALYST) private readonly analyst: AiAnalyst,
     private readonly pullRequests: PullRequestsService,
+    private readonly jira: JiraService,
   ) {}
 
   /**
@@ -139,11 +141,12 @@ export class FeedbackAiService {
   }
 
   private async createTask(pin: { id: string; projectId: string }, title: string, reply: string): Promise<void> {
-    await this.prisma.$transaction([
+    const [task] = await this.prisma.$transaction([
       this.prisma.task.create({ data: { title, projectId: pin.projectId, pinId: pin.id } }),
       this.prisma.message.create({ data: { pinId: pin.id, authorType: 'AI', body: reply } }),
       this.prisma.pin.update({ where: { id: pin.id }, data: { status: 'TASK_CREATED' } }),
     ]);
+    this.jira.exportInBackground(task.id);
   }
 
   /** Müşteri önizlemeye "olmuş" ya da "olmamış" dedi. */

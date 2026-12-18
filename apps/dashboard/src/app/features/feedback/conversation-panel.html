@@ -172,7 +172,12 @@
         @for (task of current.tasks; track task.id) {
           <div class="row">
             <span class="row-title">{{ task.title }}</span>
-            <span class="row-meta">{{ task.assignee?.name ?? 'Atanmadı' }} · {{ taskStatus[task.status] }}</span>
+            <span class="row-meta">
+              @if (task.jiraKey) {
+                <code class="jira">{{ task.jiraKey }}</code> ·
+              }
+              {{ task.assignee?.name ?? 'Atanmadı' }} · {{ taskStatus[task.status] }}
+            </span>
           </div>
         }
       </section>

@@ -1,0 +1,156 @@
+<section class="page" aria-labelledby="admin-title">
+  <header class="page-header">
+    <div>
+      <h1 id="admin-title">Yönetim</h1>
+      <p class="muted">Projeleri, bağlantılarını ve kimin neyi göreceğini buradan ayarla.</p>
+    </div>
+    @if (tab() === 'projects') {
+      <button class="btn btn-primary" type="button" [disabled]="editing()?.kind === 'new'" (click)="editing.set({ kind: 'new' })">
+        Yeni proje
+      </button>
+    } @else {
+      <button class="btn btn-primary" type="button" [disabled]="isUserFormOpen()" (click)="openUserForm()">Yeni kişi</button>
+    }
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Yönetim">
+    <button type="button" role="tab" class="tab" [class.is-active]="tab() === 'projects'" [attr.aria-selected]="tab() === 'projects'" (click)="tab.set('projects')">
+      Projeler <span class="count">{{ projectCount() }}</span>
+    </button>
+    <button type="button" role="tab" class="tab" [class.is-active]="tab() === 'users'" [attr.aria-selected]="tab() === 'users'" (click)="tab.set('users')">
+      Kişiler <span class="count">{{ userList().length }}</span>
+    </button>
+  </div>
+
+  @if (tab() === 'projects') {
+    @if (editing()?.kind === 'new') {
+      <app-project-editor [users]="userList()" (saved)="onProjectSaved($event)" (cancelled)="editing.set(null)" />
+    }
+
+    @if (projects.isLoading() && !projects.hasValue()) {
+      <p class="muted">Yükleniyor…</p>
+    } @else if (projects.error()) {
+      <p class="error-text">Projeler yüklenemedi.</p>
+    } @else {
+      <ul class="list">
+        @for (project of projects.value(); track project.id) {
+          @if (isEditing(project.id)) {
+            <li class="list-editor">
+              <app-project-editor [project]="project" [users]="userList()" (saved)="onProjectSaved($event)" (cancelled)="editing.set(null)" />
+            </li>
+          } @else {
+            <li class="project">
+              <span class="mark" aria-hidden="true">{{ initials(project.name) }}</span>
+              <div class="project-main">
+                <div class="project-line">
+                  <strong>{{ project.name }}</strong>
+                  <a class="site" [href]="project.siteUrl" target="_blank" rel="noopener"><code>{{ siteLabel(project.siteUrl) }}</code></a>
+                  <span class="muted small">{{ project._count.pins }} yorum</span>
+                </div>
+                <div class="connections">
+                  <span class="connection" [class.is-off]="!project.githubRepo">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="8" r="2.5" /><path d="M6 8.5v7M18 10.5a6 6 0 0 1-6 6H8.5" /></svg>
+                    {{ project.githubRepo ?? 'GitHub bağlı değil' }}
+                  </span>
+                  <span class="connection" [class.is-off]="!project.jiraProjectKey">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 12l2 2 4-4" /></svg>
+                    {{ project.jiraProjectKey ? 'Jira ' + project.jiraProjectKey : 'Jira yok' }}
+                  </span>
+                </div>
+                <div class="members">
+                  @for (member of project.members; track member.id) {
+                    <span class="member" [attr.data-role]="member.role">{{ member.name }}</span>
+                  } @empty {
+                    <span class="muted small">Henüz üye yok. Developer'lar ve müşteri bu projeyi göremez.</span>
+                  }
+                </div>
+              </div>
+              <button class="btn" type="button" (click)="editing.set({ kind: 'edit', projectId: project.id })">Düzenle</button>
+            </li>
+          }
+        } @empty {
+          <li class="empty">Henüz proje yok. "Yeni proje" ile ilk müşteri sitesini ekle.</li>
+        }
+      </ul>
+    }
+  } @else {
+    @if (createdUser(); as created) {
+      <div class="notice" role="status">
+        <strong>{{ created.name }} eklendi.</strong>
+        <span>Giriş bilgilerini kişiye ilet. Şifre bir daha gösterilmeyecek.</span>
+        <code>{{ created.email }} · {{ created.password }}</code>
+        <button class="btn" type="button" (click)="createdUser.set(null)">Tamam</button>
+      </div>
+    }
+
+    @if (isUserFormOpen()) {
+      <form class="user-form" (ngSubmit)="saveUser()">
+        <h3>Yeni kişi</h3>
+        <div class="grid">
+          <label>
+            <span class="field-label">Ad soyad</span>
+            <input class="field" name="userName" required maxlength="80" [(ngModel)]="userName" />
+          </label>
+          <label>
+            <span class="field-label">E-posta</span>
+            <input class="field" name="userEmail" type="email" required [(ngModel)]="userEmail" />
+          </label>
+          <label>
+            <span class="field-label">Rol</span>
+            <select class="field" name="userRole" [(ngModel)]="userRole">
+              <option value="DEVELOPER">Developer: sadece atandığı projeleri görür</option>
+              <option value="CLIENT">Müşteri: eklentiyle kendi sitesine yorum yapar</option>
+              <option value="ADMIN">Yönetici: her şeyi görür ve yönetir</option>
+            </select>
+          </label>
+          <label>
+            <span class="field-label">İlk şifre</span>
+            <span class="password">
+              <input class="field mono" name="userPassword" required minlength="8" [(ngModel)]="userPassword" />
+              <button class="btn" type="button" (click)="regeneratePassword()">Yenile</button>
+            </span>
+          </label>
+        </div>
+        @if (userError(); as message) {
+          <p class="error-text" role="alert">{{ message }}</p>
+        }
+        <div class="actions">
+          <button class="btn" type="button" (click)="isUserFormOpen.set(false)">Vazgeç</button>
+          <button class="btn btn-primary" type="submit" [disabled]="isSavingUser() || !userName().trim() || !userEmail().trim() || userPassword().length < 8">
+            {{ isSavingUser() ? 'Ekleniyor…' : 'Kişiyi ekle' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (users.isLoading() && !users.hasValue()) {
+      <p class="muted">Yükleniyor…</p>
+    } @else if (users.error()) {
+      <p class="error-text">Kişiler yüklenemedi.</p>
+    } @else {
+      <ul class="list">
+        @for (user of userList(); track user.id) {
+          <li class="user">
+            <span class="avatar" aria-hidden="true">{{ initials(user.name) }}</span>
+            <div class="user-main">
+              <strong>{{ user.name }}</strong>
+              <span class="muted small">{{ user.email }}</span>
+            </div>
+            <span class="role" [attr.data-role]="user.role">{{ roleLabels[user.role] }}</span>
+            <span class="user-projects muted small">
+              @if (user.role === 'ADMIN') {
+                Bütün projeler
+              } @else {
+                @for (project of user.projects; track project.id; let last = $last) {
+                  {{ project.name }}{{ last ? '' : ', ' }}
+                } @empty {
+                  Projesi yok
+                }
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

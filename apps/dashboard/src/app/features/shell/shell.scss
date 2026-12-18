@@ -66,7 +66,24 @@
   border-radius: var(--radius);
 }
 
-.sidebar-title { padding: 0 6px 8px; }
+.sidebar-title { padding: 14px 6px 8px; }
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.nav-link svg { color: var(--text-muted); }
+.nav-link:hover { background: var(--surface-muted); }
+.nav-link.is-active { background: var(--green-tint); border-color: #b7c7bd; }
+.nav-link.is-active svg { color: var(--green-text); }
 .sidebar-note { margin: 0; padding: 0 6px; }
 
 .project {

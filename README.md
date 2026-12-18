@@ -12,17 +12,23 @@ A feedback tool for web agencies. Clients leave comments directly on their live 
 4. **Pull request** – On approval, a GitHub pull request with the CSS change is opened automatically.
 5. **Done** – Once the change is live, the comment closes by itself.
 
-If the AI can't handle a request (new content, layout, features), it creates a task for a developer instead.
+If the AI can't handle a request (new content, layout, features), it creates a task for a developer instead. Tasks can also be sent to Jira.
 
 ## What's inside
 
 | App | What it does | Built with |
 |---|---|---|
 | `apps/extension` | Lets clients comment on their site and see previews | Chrome extension, TypeScript |
-| `apps/dashboard` | Lets the agency follow comments, reply and manage tasks | Angular |
+| `apps/dashboard` | Lets the agency follow comments, reply, manage tasks and set up projects | Angular |
 | `apps/api` | Handles login, roles, comments, the AI and GitHub | NestJS, Prisma, PostgreSQL |
 
 Roles: **admins** see every project, **developers** only their assigned projects, **clients** only their own site.
+
+In the dashboard:
+
+- **Projects** – comment queue, page screenshot and the conversation with the client and the AI.
+- **My tasks** – everything assigned to you, grouped by status.
+- **Admin** (admins only) – add projects (site, GitHub repo, Jira key), add people and choose who works on which project.
 
 ## Run it locally
 
@@ -54,6 +60,13 @@ Optional keys in `apps/api/.env`:
 
 - `ANTHROPIC_API_KEY` – uses Claude for the AI. Without it, a simple built-in fallback is used.
 - `GITHUB_TOKEN` – opens real pull requests. Without it, approved changes become developer tasks.
+- `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` – also creates every task as a Jira issue, for projects that have a Jira key.
+
+Run the tests:
+
+```bash
+npm test
+```
 
 ## Status
 

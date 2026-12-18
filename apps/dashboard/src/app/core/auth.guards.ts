@@ -9,3 +9,7 @@ export const authGuard: CanActivateFn = () =>
 /** Zaten giriş yapmış kişi giriş ekranını görmez. */
 export const guestGuard: CanActivateFn = () =>
   !inject(AuthService).isLoggedIn() || inject(Router).createUrlTree(['/']);
+
+/** Yönetim ekranı sadece yöneticiler için. */
+export const adminGuard: CanActivateFn = () =>
+  inject(AuthService).user()?.role === 'ADMIN' || inject(Router).createUrlTree(['/']);

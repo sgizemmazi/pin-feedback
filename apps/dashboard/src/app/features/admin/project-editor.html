@@ -1,0 +1,64 @@
+<form class="editor" (ngSubmit)="save()">
+  <h3>{{ isNew() ? 'Yeni proje' : 'Projeyi düzenle' }}</h3>
+
+  <div class="grid">
+    <label>
+      <span class="field-label">Proje adı</span>
+      <input class="field" name="name" required maxlength="80" placeholder="Atölye" [(ngModel)]="name" />
+    </label>
+    <label>
+      <span class="field-label">Site adresi</span>
+      <input class="field mono" name="siteUrl" type="url" required placeholder="https://atolye.com.tr" [(ngModel)]="siteUrl" />
+      <span class="hint">Eklenti sadece bu sitede çalışır.</span>
+    </label>
+    <label>
+      <span class="field-label">GitHub reposu <span class="optional">isteğe bağlı</span></span>
+      <input class="field mono" name="githubRepo" placeholder="kullanici/repo" [(ngModel)]="githubRepo" />
+      <span class="hint">Boşsa onaylanan değişiklikler task olarak açılır.</span>
+    </label>
+    <label>
+      <span class="field-label">Jira proje anahtarı <span class="optional">isteğe bağlı</span></span>
+      <input class="field mono" name="jiraProjectKey" maxlength="10" placeholder="ATL" [(ngModel)]="jiraProjectKey" />
+      <span class="hint">Doluysa task'lar Jira'ya da açılır.</span>
+    </label>
+  </div>
+
+  <fieldset class="members">
+    <legend class="field-label">Üyeler</legend>
+    <div class="member-columns">
+      <div>
+        <span class="member-group">Developer'lar</span>
+        @for (user of developers(); track user.id) {
+          <label class="check">
+            <input type="checkbox" [checked]="memberIds().has(user.id)" (change)="toggleMember(user.id)" />
+            {{ user.name }}
+          </label>
+        } @empty {
+          <span class="hint">Henüz developer yok.</span>
+        }
+      </div>
+      <div>
+        <span class="member-group">Müşteriler</span>
+        @for (user of clients(); track user.id) {
+          <label class="check">
+            <input type="checkbox" [checked]="memberIds().has(user.id)" (change)="toggleMember(user.id)" />
+            {{ user.name }} <span class="hint">{{ user.email }}</span>
+          </label>
+        } @empty {
+          <span class="hint">Henüz müşteri yok. Önce "Kişiler" sekmesinden ekle.</span>
+        }
+      </div>
+    </div>
+  </fieldset>
+
+  @if (error(); as message) {
+    <p class="error-text" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <button class="btn" type="button" (click)="cancelled.emit()">Vazgeç</button>
+    <button class="btn btn-primary" type="submit" [disabled]="isBusy() || !name().trim() || !siteUrl().trim()">
+      {{ isBusy() ? 'Kaydediliyor…' : isNew() ? 'Projeyi oluştur' : 'Kaydet' }}
+    </button>
+  </div>
+</form>

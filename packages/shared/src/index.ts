@@ -112,6 +112,41 @@ export interface ApiTask {
   status: TaskStatus;
   createdAt: string;
   assignee: { name: string } | null;
+  jiraKey: string | null;
+}
+
+/** "Bana atanan işler" sayfasındaki bir task. */
+export interface ApiMyTask {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  jiraKey: string | null;
+  createdAt: string;
+  project: { id: string; name: string };
+  pin: { id: string; number: number } | null;
+}
+
+/** Yönetim ekranında proje: ayarları ve üyeleriyle. */
+export interface ApiAdminProject {
+  id: string;
+  name: string;
+  siteUrl: string;
+  githubRepo: string | null;
+  jiraProjectKey: string | null;
+  createdAt: string;
+  _count: { pins: number };
+  members: { id: string; name: string; email: string; role: Role }[];
+}
+
+/** Yönetim ekranında kullanıcı ve üye olduğu projeler. */
+export interface ApiAdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+  projects: { id: string; name: string }[];
 }
 
 export interface ApiAssignee {

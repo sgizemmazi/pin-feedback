@@ -31,6 +31,6 @@ export const PIN_SELECT = {
   },
   tasks: {
     orderBy: { createdAt: 'asc' },
-    select: { id: true, title: true, status: true, createdAt: true, assignee: { select: { name: true } } },
+    select: { id: true, title: true, status: true, jiraKey: true, createdAt: true, assignee: { select: { name: true } } },
   },
 } as const;
