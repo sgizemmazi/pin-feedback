@@ -2,6 +2,8 @@
 
 A feedback tool for web agencies. Clients leave comments directly on their live website, an AI shows the requested change instantly, and approved changes are sent to GitHub as pull requests.
 
+![Pin Feedback dashboard: comment queue, page preview and conversation with the AI](docs/images/dashboard.png)
+
 ## How it works
 
 1. **Comment** – The client clicks any element on their site (using a browser extension) and writes what they want, e.g. *"Make this button red."*
