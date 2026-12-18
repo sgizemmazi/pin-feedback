@@ -38,8 +38,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--navy-tint);
-  color: var(--navy);
+  background: var(--green-tint);
+  color: var(--green-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -80,7 +80,7 @@
   text-decoration: none;
 }
 .project:hover { background: var(--surface-muted); }
-.project.is-active { background: var(--navy-tint); border-color: #c9d3dd; }
+.project.is-active { background: var(--green-tint); border-color: #b7c7bd; }
 
 .project-mark {
   width: 30px;
@@ -94,7 +94,7 @@
   font-size: 12px;
   font-weight: 600;
 }
-.project.is-active .project-mark { background: var(--navy); color: #fff; }
+.project.is-active .project-mark { background: var(--green); color: #fff; }
 
 .project-text { display: flex; flex-direction: column; min-width: 0; }
 .project-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

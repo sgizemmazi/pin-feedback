@@ -7,8 +7,6 @@
   --text: #1c2228;
   --text-muted: #5b636b;
 
-  --navy: #23415e;
-  --navy-tint: #edf1f5;
   --green: #4f725d;
   --green-tint: #e4ece6;
   --green-text: #3b5a47;
@@ -37,7 +35,7 @@ body {
 }
 
 button, input, textarea { font: inherit; color: inherit; }
-a { color: var(--navy); }
+a { color: var(--green-text); }
 code { font-family: var(--mono); font-size: 12px; }
 
 /* Ortak butonlar */
@@ -56,8 +54,8 @@ code { font-family: var(--mono); font-size: 12px; }
 }
 .btn:hover { border-color: #c4cad0; }
 .btn:disabled { opacity: 0.55; cursor: default; }
-.btn-primary { color: #fff; background: var(--navy); border-color: var(--navy); font-weight: 600; }
-.btn-primary:hover { background: #1a3248; border-color: #1a3248; }
+.btn-primary { color: #fff; background: var(--green); border-color: var(--green); font-weight: 600; }
+.btn-primary:hover { background: #3f5b4a; border-color: #3f5b4a; }
 
 .field {
   width: 100%;
@@ -67,7 +65,7 @@ code { font-family: var(--mono); font-size: 12px; }
   border-radius: var(--radius);
   background: var(--surface);
 }
-.field:focus { outline: 2px solid var(--navy); outline-offset: -1px; }
+.field:focus { outline: 2px solid var(--green); outline-offset: -1px; }
 
 .label {
   font-size: 11px;

@@ -22,7 +22,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-.tab.is-active { color: var(--text); font-weight: 600; border-bottom-color: var(--navy); }
+.tab.is-active { color: var(--text); font-weight: 600; border-bottom-color: var(--green); }
 .tab-count {
   min-width: 18px;
   height: 18px;
@@ -54,8 +54,8 @@
 .role {
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--navy-tint);
-  color: var(--navy);
+  background: var(--green-tint);
+  color: var(--green-text);
   font-size: 11px;
   font-weight: 600;
 }
@@ -69,7 +69,7 @@
   white-space: pre-wrap;
 }
 .message.is-ai .bubble { background: var(--surface-muted); }
-.message.is-team .bubble { border-color: #c9d3dd; background: var(--navy-tint); }
+.message.is-team .bubble { border-color: #b7c7bd; background: var(--green-tint); }
 
 .avatar {
   width: 30px;
@@ -83,8 +83,8 @@
   font-size: 12px;
   font-weight: 600;
 }
-.message.is-ai .avatar { background: var(--navy); }
-.message.is-team .avatar { background: var(--navy-tint); color: var(--navy); }
+.message.is-ai .avatar { background: var(--green); }
+.message.is-team .avatar { background: var(--green-tint); color: var(--green-text); }
 
 .thinking { display: flex; align-items: center; gap: 8px; padding-left: 40px; color: var(--text-muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: blink 1s ease-in-out infinite; }

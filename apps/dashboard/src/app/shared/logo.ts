@@ -14,5 +14,5 @@ import { Component, input } from '@angular/core';
 })
 export class Logo {
   readonly size = input(24);
-  readonly color = input('#23415E');
+  readonly color = input('#4F725D');
 }
