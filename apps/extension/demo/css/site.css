@@ -254,3 +254,15 @@ a { color: inherit; }
   .classes-title { font-size: 34px; }
   .site-footer { padding: 32px 24px; }
 }
+
+/* Pin Feedback #7: button mor olsun */
+article.card:nth-of-type(2) > button.btn.btn-primary { background-color: #7c3aed; }
+
+/* Pin Feedback #10: arkaplan turuncu olsun */
+#atolye { background-color: #ea580c; }
+
+/* Pin Feedback #11: yazı rengi beyaz olsun */
+#atolye { color: #ffffff; }
+
+/* Pin Feedback #12: bu yazı da beyaz olsun */
+div.story-body > p { color: #ffffff; }
